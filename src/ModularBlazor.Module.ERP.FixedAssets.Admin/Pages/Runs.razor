@@ -1,0 +1,253 @@
+@page "/erp-fixedassets/runs"
+@inherits FixedAssetsPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* The monthly depreciation run: open it, calculate (as often as needed), approve (a second person; locks it), send to Finance. *@
+
+<PageHeader Title="@L["Depreciation runs"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <label class="rp-field">@L["Company"]
+      <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 rp-card" id="rp-runs-card">
+    @* A plain table below: MudTail has no list component with row actions. *@
+    @if (_loaded && _runs.Count == 0)
+    {
+      <p class="mud-typography mud-typography-body2 rp-muted" id="rp-no-runs">@L["No depreciation runs yet."]</p>
+    }
+    else if (_runs.Count > 0)
+    {
+      <table class="rp-table" id="rp-runs">
+        <thead><tr><th>@L["Month"]</th><th>@L["Status"]</th><th>@L["Assets"]</th><th class="rp-num">@L["Depreciation"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var r in _runs)
+          {
+            <tr data-month="@Key(r.Year, r.Month)">
+              <td><bdi dir="ltr">@Key(r.Year, r.Month)</bdi></td>
+              <td>@StatusText(r.Status)</td>
+              <td>@r.AssetCount</td>
+              <td class="rp-num"><bdi dir="ltr">@Money(r.Total)</bdi></td>
+              <td class="rp-row-actions-cell"><button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small rp-run-open" @onclick="() => OpenRunAsync(r.Year, r.Month)" disabled="@Busy">@L["Open"]</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+    <form class="rp-toolbar rp-status" id="rp-run-new-form" @onsubmit="NewRunAsync" @onsubmit:preventDefault>
+      <label class="rp-field">@L["Year"]<input id="rp-run-year" type="number" min="2000" max="2100" class="mud-input-slot" dir="ltr" @bind="_year" /></label>
+      <label class="rp-field">@L["Month"]<input id="rp-run-month" type="number" min="1" max="12" class="mud-input-slot" dir="ltr" @bind="_month" /></label>
+      <button type="submit" id="rp-run-new" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || _company.Length == 0)">@L["Start a run"]</button>
+    </form>
+  </section>
+
+  @if (_run is { } run)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-run-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Depreciation of {0}", Key(run.Year, run.Month)] - <span id="rp-run-status">@StatusText(run.Status)</span></h2>
+
+      @if (run.CalculatedAt is { } at)
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted" id="rp-run-calculated">@L["Calculated {0} by {1}", at.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), run.CalculatedBy ?? "-"]</p>
+      }
+      @if (run.ApprovedAt is { } approved)
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted" id="rp-run-approved">@L["Approved {0} by {1}", approved.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), run.ApprovedBy ?? "-"]</p>
+      }
+      @if (run.LedgerStatus == "pending")
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted" id="rp-run-ledger">@L["Sent to Finance; waiting for its answer."]</p>
+      }
+      @if (run.LedgerStatus == "posted")
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted" id="rp-run-ledger">@L["Booked in Finance as entry {0}.", run.LedgerEntry ?? "-"]</p>
+      }
+      @if (run.LedgerStatus == "rejected")
+      {
+        <p class="mud-typography mud-typography-body2 rp-error" id="rp-run-ledger" role="alert">@L["Finance refused the run: {0}", run.LedgerReason ?? run.LedgerCode ?? "-"]</p>
+      }
+
+      <div class="rp-row-actions">
+        @if (run.Status is "draft" or "calculated")
+        {
+          <button type="button" id="rp-run-calculate" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="CalculateAsync" disabled="@Busy">@(run.Status == "draft" ? L["Calculate"] : L["Calculate again"])</button>
+        }
+        @if (run.Status == "calculated")
+        {
+          <button type="button" id="rp-run-approve" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ApproveAsync" disabled="@(Busy || run.AssetCount == 0)">@L["Approve and lock"]</button>
+        }
+        @if (run.Status == "approved" && run.LedgerStatus is "none" or "rejected")
+        {
+          <button type="button" id="rp-run-post" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="PostAsync" disabled="@Busy">@(run.LedgerStatus == "rejected" ? L["Send to Finance again"] : L["Send to Finance"])</button>
+        }
+        @if (run.LedgerStatus == "pending")
+        {
+          <button type="button" id="rp-run-refresh" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="RefreshAsync" disabled="@Busy">@L["Check for Finance's answer"]</button>
+        }
+        @if (run.Status is "draft" or "calculated")
+        {
+          <button type="button" id="rp-run-delete" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="DeleteAsync" disabled="@Busy">@L["Discard the run"]</button>
+        }
+      </div>
+
+      @if (run.Status == "calculated")
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted" id="rp-run-second">@L["Someone other than the person who calculated the run must approve it."]</p>
+      }
+
+      @if (run.AssetCount > 0)
+      {
+        <table class="rp-table" id="rp-run-classes">
+          <thead><tr><th>@L["Class"]</th><th class="rp-num">@L["Assets"]</th><th class="rp-num">@L["Depreciation"]</th></tr></thead>
+          <tbody>
+            @foreach (var c in run.Classes)
+            {
+              <tr data-class="@c.ClassCode"><td>@c.ClassCode</td><td class="rp-num">@c.Assets</td><td class="rp-num"><bdi dir="ltr">@Money(c.Amount)</bdi></td></tr>
+            }
+          </tbody>
+          <tfoot><tr><th>@L["Total"]</th><th class="rp-num">@run.AssetCount</th><th class="rp-num"><bdi dir="ltr" id="rp-run-total">@Money(run.Total)</bdi></th></tr></tfoot>
+        </table>
+      }
+      else if (run.Status != "draft")
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted" id="rp-run-empty">@L["No asset loses value this month."]</p>
+      }
+
+      <MudTailDataTable @ref="_table" Columns="Columns" EmptyText="@L["No assets."]" />
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private List<Company> _companies = [];
+  private List<RunDto> _runs = [];
+  private RunDto? _run;
+  private MudTailDataTable? _table;
+  private List<object>? _rows;
+  private string _company = "";
+  private bool _loaded;
+  private int _year = DateTime.Today.Year;
+  private int _month = DateTime.Today.Month;
+
+  private static string Key(int year, int month) => $"{year}-{month:00}";
+
+  private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  private string StatusText(string status) => status switch
+  {
+    "calculated" => L["Calculated"].Value,
+    "approved" => L["Approved"].Value,
+    "posted" => L["Posted"].Value,
+    _ => L["Draft"].Value
+  };
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "number", title = L["Number"].Value, width = "120px" },
+    new { key = "class", title = L["Class"].Value, width = "120px" },
+    new { key = "amount", title = L["Depreciation"].Value, width = "140px" },
+    new { key = "accumulated", title = L["Accumulated depreciation"].Value, width = "180px" },
+  ];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await RunAsync(async () =>
+      {
+        _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+        _company = _companies.FirstOrDefault()?.Code ?? "";
+      });
+      await LoadRunsAsync();
+    }
+    // The table exists only while a run is shown, so its rows are given after the render that creates it.
+    if (_rows is { } rows && _table is not null)
+    {
+      _rows = null;
+      await _table.SetDataAsync(rows);
+    }
+  }
+
+  private async Task LoadRunsAsync()
+  {
+    _run = null;
+    if (_company.Length == 0) return;
+    await RunAsync(async () => _runs = [.. await Api.ListRunsAsync(_company)]);
+    _loaded = true;
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    await LoadRunsAsync();
+  }
+
+  private async Task NewRunAsync() => await RunAsync(async () =>
+  {
+    var run = await Api.OpenRunAsync(_company, _year, _month);
+    _runs = [.. await Api.ListRunsAsync(_company)];
+    Show(run);
+  });
+
+  private async Task OpenRunAsync(int year, int month) => await RunAsync(async () => Show(await Api.GetRunAsync(_company, year, month)));
+
+  private void Show(RunDto run)
+  {
+    _run = run;
+    _rows = [.. run.Lines.Select(l => (object)new { id = l.AssetNumber, number = l.AssetNumber, @class = l.ClassCode, amount = Money(l.Amount), accumulated = Money(l.AccumulatedAfter) })];
+  }
+
+  private async Task CalculateAsync() => await RunAsync(async () =>
+  {
+    if (_run is not { } run) return;
+    Show(await Api.CalculateRunAsync(_company, run.Year, run.Month, new VersionBody { Version = run.Version }));
+    _runs = [.. await Api.ListRunsAsync(_company)];
+  });
+
+  private async Task ApproveAsync() => await RunAsync(async () =>
+  {
+    if (_run is not { } run) return;
+    Show(await Api.ApproveRunAsync(_company, run.Year, run.Month, new VersionBody { Version = run.Version }));
+    await MudTail.ToastAsync(L["Saved."], "success");
+    _runs = [.. await Api.ListRunsAsync(_company)];
+  });
+
+  private async Task PostAsync() => await RunAsync(async () =>
+  {
+    if (_run is not { } run) return;
+    Show(await Api.PostRunAsync(_company, run.Year, run.Month, new VersionBody { Version = run.Version }));
+    await MudTail.ToastAsync(L["Sent to Finance."], "success");
+    _runs = [.. await Api.ListRunsAsync(_company)];
+  });
+
+  private async Task RefreshAsync() => await RunAsync(async () =>
+  {
+    if (_run is not { } run) return;
+    Show(await Api.GetRunAsync(_company, run.Year, run.Month));
+    _runs = [.. await Api.ListRunsAsync(_company)];
+  });
+
+  private async Task DeleteAsync() => await RunAsync(async () =>
+  {
+    if (_run is not { } run) return;
+    await Api.DeleteRunAsync(_company, run.Year, run.Month);
+    _run = null;
+    _runs = [.. await Api.ListRunsAsync(_company)];
+  });
+}

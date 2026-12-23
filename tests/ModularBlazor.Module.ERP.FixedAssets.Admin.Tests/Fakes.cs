@@ -71,6 +71,42 @@ public sealed class FakeApi : HttpMessageHandler
         ["POST /api/erp-fixedassets/classes/HQ"] = """
             { "companyCode": "HQ", "code": "NEW", "nameEn": "x", "nameAr": "x", "method": "straight-line", "lifeMonths": 12, "ratePercent": 0, "isActive": true, "version": 0 }
             """,
+        ["/api/erp-fixedassets/runs/HQ"] = """
+            [ { "companyCode": "HQ", "year": 2027, "month": 3, "status": "calculated", "currency": "EGP", "calculatedAt": "2027-04-01T09:00:00+00:00", "calculatedBy": "ann", "approvedAt": null, "approvedBy": null,
+              "assetCount": 2, "total": 2000, "classes": [ { "classCode": "IT", "assets": 1, "amount": 1000 }, { "classCode": "VEH", "assets": 1, "amount": 1000 } ],
+              "lines": [ { "assetNumber": "A1", "classCode": "VEH", "amount": 1000, "accumulatedAfter": 13000 }, { "assetNumber": "A2", "classCode": "IT", "amount": 1000, "accumulatedAfter": 3000 } ],
+              "version": 1, "ledgerStatus": "none", "ledgerEntry": null, "ledgerCode": null, "ledgerReason": null } ]
+            """,
+        ["/api/erp-fixedassets/runs/HQ/2027/3"] = """
+            { "companyCode": "HQ", "year": 2027, "month": 3, "status": "calculated", "currency": "EGP", "calculatedAt": "2027-04-01T09:00:00+00:00", "calculatedBy": "ann", "approvedAt": null, "approvedBy": null,
+              "assetCount": 2, "total": 2000, "classes": [ { "classCode": "IT", "assets": 1, "amount": 1000 }, { "classCode": "VEH", "assets": 1, "amount": 1000 } ],
+              "lines": [ { "assetNumber": "A1", "classCode": "VEH", "amount": 1000, "accumulatedAfter": 13000 }, { "assetNumber": "A2", "classCode": "IT", "amount": 1000, "accumulatedAfter": 3000 } ],
+              "version": 1, "ledgerStatus": "none", "ledgerEntry": null, "ledgerCode": null, "ledgerReason": null }
+            """,
+        ["POST /api/erp-fixedassets/runs/HQ/2027/3"] = """
+            { "companyCode": "HQ", "year": 2027, "month": 3, "status": "draft", "currency": "EGP", "calculatedAt": "2027-04-01T09:00:00+00:00", "calculatedBy": "ann", "approvedAt": null, "approvedBy": null,
+              "assetCount": 2, "total": 2000, "classes": [ { "classCode": "IT", "assets": 1, "amount": 1000 }, { "classCode": "VEH", "assets": 1, "amount": 1000 } ],
+              "lines": [ { "assetNumber": "A1", "classCode": "VEH", "amount": 1000, "accumulatedAfter": 13000 }, { "assetNumber": "A2", "classCode": "IT", "amount": 1000, "accumulatedAfter": 3000 } ],
+              "version": 0, "ledgerStatus": "none", "ledgerEntry": null, "ledgerCode": null, "ledgerReason": null }
+            """,
+        ["POST /api/erp-fixedassets/runs/HQ/2027/3/calculate"] = """
+            { "companyCode": "HQ", "year": 2027, "month": 3, "status": "calculated", "currency": "EGP", "calculatedAt": "2027-04-01T09:00:00+00:00", "calculatedBy": "ann", "approvedAt": null, "approvedBy": null,
+              "assetCount": 2, "total": 2000, "classes": [ { "classCode": "IT", "assets": 1, "amount": 1000 }, { "classCode": "VEH", "assets": 1, "amount": 1000 } ],
+              "lines": [ { "assetNumber": "A1", "classCode": "VEH", "amount": 1000, "accumulatedAfter": 13000 }, { "assetNumber": "A2", "classCode": "IT", "amount": 1000, "accumulatedAfter": 3000 } ],
+              "version": 1, "ledgerStatus": "none", "ledgerEntry": null, "ledgerCode": null, "ledgerReason": null }
+            """,
+        ["POST /api/erp-fixedassets/runs/HQ/2027/3/approve"] = """
+            { "companyCode": "HQ", "year": 2027, "month": 3, "status": "approved", "currency": "EGP", "calculatedAt": "2027-04-01T09:00:00+00:00", "calculatedBy": "ann", "approvedAt": null, "approvedBy": null,
+              "assetCount": 2, "total": 2000, "classes": [ { "classCode": "IT", "assets": 1, "amount": 1000 }, { "classCode": "VEH", "assets": 1, "amount": 1000 } ],
+              "lines": [ { "assetNumber": "A1", "classCode": "VEH", "amount": 1000, "accumulatedAfter": 13000 }, { "assetNumber": "A2", "classCode": "IT", "amount": 1000, "accumulatedAfter": 3000 } ],
+              "version": 2, "ledgerStatus": "none", "ledgerEntry": null, "ledgerCode": null, "ledgerReason": null }
+            """,
+        ["POST /api/erp-fixedassets/runs/HQ/2027/3/post"] = """
+            { "companyCode": "HQ", "year": 2027, "month": 3, "status": "approved", "currency": "EGP", "calculatedAt": "2027-04-01T09:00:00+00:00", "calculatedBy": "ann", "approvedAt": null, "approvedBy": null,
+              "assetCount": 2, "total": 2000, "classes": [ { "classCode": "IT", "assets": 1, "amount": 1000 }, { "classCode": "VEH", "assets": 1, "amount": 1000 } ],
+              "lines": [ { "assetNumber": "A1", "classCode": "VEH", "amount": 1000, "accumulatedAfter": 13000 }, { "assetNumber": "A2", "classCode": "IT", "amount": 1000, "accumulatedAfter": 3000 } ],
+              "version": 3, "ledgerStatus": "none", "ledgerEntry": null, "ledgerCode": null, "ledgerReason": null }
+            """,
         ["/api/erp-fixedassets/dashboard/HQ"] = """
             { "companyCode": "HQ", "nameEn": "Nile Press", "nameAr": "دار النيل", "baseCurrency": "EGP", "generatedAt": "2027-03-15T09:00:00+00:00", "tiles": [] }
             """,
@@ -82,7 +118,7 @@ public sealed class FakeApi : HttpMessageHandler
         Calls.Add((request.Method.Method, path));
         if (request.Content is { } content) Bodies.Add((request.Method.Method, path, content.ReadAsStringAsync(cancellationToken).Result));
         return Task.FromResult(Answers.TryGetValue(request.Method.Method + " " + path, out var json) || Answers.TryGetValue(path, out json)
-            ? new HttpResponseMessage(request.Method == HttpMethod.Post && !path.EndsWith("/import") ? HttpStatusCode.Created : HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") }
+            ? new HttpResponseMessage(request.Method == HttpMethod.Post && !path.EndsWith("/import") && !path.EndsWith("/calculate") && !path.EndsWith("/approve") && !path.EndsWith("/post") ? HttpStatusCode.Created : HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") }
             : new HttpResponseMessage(HttpStatusCode.NotFound));
     }
 }

@@ -2,15 +2,15 @@
 
 Fixed assets for the ModularBlazor ERP: the asset register and monthly depreciation, booked through Finance. See `erp-architecture-plan.md`, phase 10 (slices FA0 to FA5).
 
-**Status: FA1 built (module version 0.2.0).** The module with its asset classes and the asset register: classes with default terms, assets with cost, residual value, in-service date and their own terms, search and paging, Excel/CSV import with preview. Nothing is depreciated yet (FA2).
+**Status: FA2 built (module version 0.3.0).** Asset classes, the asset register with Excel/CSV import (FA1, pushed), and the monthly depreciation run: calculated, approved by a second person, sent to Finance (FA2, not pushed). Disposal comes next (FA3).
 
 ## Plan
 
 | Slice | Delivers |
 | --- | --- |
 | FA0 **Done** | This repo: the module, company copy, permissions, an empty page; the eleventh module of the Suite (pushed, CI green) |
-| FA1 **Built (local)** | Asset classes (default life, method, rate) and the register: cost, in-service date, residual value, class, location text, status; Excel import. The optional link to an Organization unit is **not built**: the location is free text, and the unit link waits until someone asks for it |
-| FA2 | Depreciation: monthly amounts (straight line, declining balance), a run per month approved by a second person, sent to Finance as one entry with totals per class (document type `asset-depreciation`, roles, never accounts) |
+| FA1 **Done** | Asset classes (default life, method, rate) and the register: cost, in-service date, residual value, class, location text, status; Excel import. The optional link to an Organization unit is **not built**: the location is free text, and the unit link waits until someone asks for it |
+| FA2 **Built (local)** | Depreciation: monthly amounts (straight line, declining balance), a run per month approved by a second person, sent to Finance as one entry with totals per class (document type `asset-depreciation`, roles, never accounts) |
 | FA3 | Disposal and sale: depreciation caught up to the month, gain or loss against the proceeds (document type `asset-disposal`) |
 | FA4 | Register with book value, depreciation by class and month, Excel; an event for Reporting's dashboard |
 | FA5 | Run in the Suite against a purchase bill and the ledger; replay for a module added later |
@@ -27,6 +27,18 @@ Permissions: `erp-fixedassets.read` (dashboard), `erp-fixedassets.assets.read` (
 - **Import**: an `.xlsx` or CSV file (2 MB, 5000 rows) with the columns Number, Name (English), Name (Arabic), Class, Cost, Residual value, In service, Location, Reference. The date is `2026-01-31` or an Excel date. Each asset takes the terms of its class. All or nothing: a problem in any row (named by row) saves nothing; numbers already in the register are skipped. The reader is copied from Finance (no spreadsheet library).
 - **Screens**: Asset register (`/erp-fixedassets/assets`) and Asset classes (`/erp-fixedassets/classes`). **Plain markup, not MudTail**, except the page header: MudTail has no list with row actions, no form components and no file input yet.
 - Tests: 29 unit, 11 integration (PostgreSQL), 12 Admin. Migration `AssetRegister` for the four engines (tested on PostgreSQL only). Not yet run in the Suite.
+
+## FA2: the monthly depreciation run
+
+Permissions: `erp-fixedassets.runs.read`, `.runs.calculate` (open, calculate, discard), `.runs.approve`, `.runs.post`.
+
+- **The maths** (pure, from the asset's own terms, no history): month 1 is the in-service month (whatever the day). Straight line: total after n months = (cost - residual) x n / life, rounded to 2 decimals, so the months add up exactly to cost less residual. Declining balance: book value after n months = cost x (1 - yearly rate / 12)^n, never below the residual value; at the end of the life either method is down to the residual value. A month's amount is the difference of two totals; nothing after the life ends. **Assumption, to confirm with the accountant:** depreciation starts in the in-service month, and the first run of a company depreciates only its own month (no catch-up for earlier months).
+- **A run** is for one company and month: Draft, Calculated (as often as needed; every active asset, one line each with the month's amount and the total depreciation to date), Approved (locks it), Posted (Finance wrote the entry). Whoever calculated it cannot approve it; approving also checks the register is as it was at the calculation (else 409, calculate again). A run is discarded only before approval.
+- **Order:** a company's first run may be for any month that has begun; every later run is for the month after the latest, so no month is skipped. Disposed assets are left out (FA3).
+- **Finance:** an approved run is sent with `erp-fixedassets.posting-requested.v1` for document type **`asset-depreciation`**, dated the last day of the month: for each class, one `depreciation-expense` line and one `accumulated-depreciation` line with the class code as the line's cost centre label. **The accountant must add two posting rules for the document type** (`depreciation-expense` debit, `accumulated-depreciation` credit) before the first send, else Finance refuses and the run shows why and can be sent again. Finance's answers (`entry-posted`, `posting-rejected`) mark the run Posted or Refused; an answer to an older send is ignored. The request is saved with the run in one transaction.
+- **API** (`/api/erp-fixedassets/runs`): `GET {company}`, `GET/POST/DELETE {company}/{year}/{month}`, `POST .../calculate|approve|post` with `{version}`.
+- **Screen**: Depreciation runs (`/erp-fixedassets/runs`): list, start a run, totals per class (plain table), the asset lines in MudTail's data table, and the action buttons. Plain markup for the run list and forms (no MudTail list with row actions or form components yet).
+- Tests: 39 unit, 17 integration (PostgreSQL, with the platform's real outbox), 18 Admin. Migration `DepreciationRuns` for the four engines (PostgreSQL tested). Not yet run in the Suite.
 
 ## Layout
 

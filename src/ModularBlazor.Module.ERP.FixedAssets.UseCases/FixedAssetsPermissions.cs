@@ -7,6 +7,11 @@ public static class FixedAssetsPermissions
     public const string AssetsRead = "erp-fixedassets.assets.read";
     public const string AssetsWrite = "erp-fixedassets.assets.write";
 
+    public const string RunRead = "erp-fixedassets.runs.read";
+    public const string RunCalculate = "erp-fixedassets.runs.calculate";
+    public const string RunApprove = "erp-fixedassets.runs.approve";
+    public const string RunPost = "erp-fixedassets.runs.post";
+
     /// <summary>Declared from FA0 so grants can be given early; nothing uses it until FA4.</summary>
     public const string Export = "erp-fixedassets.export";
 
@@ -16,6 +21,10 @@ public static class FixedAssetsPermissions
         new(AssetsRead, "View the asset register and the asset classes"),
         new(AssetsWrite, "Register, change and import assets"),
         new(ClassesWrite, "Add and change asset classes and their default depreciation terms"),
+        new(RunRead, "View the monthly depreciation runs"),
+        new(RunCalculate, "Open, calculate and discard a monthly depreciation run"),
+        new(RunApprove, "Approve a depreciation run (not the person who calculated it)"),
+        new(RunPost, "Send an approved depreciation run to Finance"),
         new(Export, "Download the register and reports as Excel files (nothing offers it before FA4)")
     ];
 }
