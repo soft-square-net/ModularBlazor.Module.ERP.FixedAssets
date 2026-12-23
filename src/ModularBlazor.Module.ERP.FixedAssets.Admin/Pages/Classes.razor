@@ -1,0 +1,158 @@
+@page "/erp-fixedassets/classes"
+@inherits FixedAssetsPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Asset classes of a company: the default depreciation terms a new asset starts from. The accountant sets the rates; none are built in. *@
+
+<PageHeader Title="@L["Asset classes"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <label class="rp-field">@L["Company"]
+      <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  @* Plain tables and inputs below: MudTail has no list component with row actions and no form components yet. *@
+  <section class="mud-paper mud-elevation-2 rp-card" id="rp-classes-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Asset classes"]</h2>
+    <p class="mud-typography mud-typography-body2 rp-muted">@L["Each class has a method, a life and, for declining balance, a yearly rate. A new asset starts from its class; changing a class later does not change assets already registered."]</p>
+    @if (_loaded && _classes.Count == 0)
+    {
+      <p class="mud-typography mud-typography-body2 rp-muted" id="rp-no-classes">@L["No asset classes yet."]</p>
+    }
+    else if (_classes.Count > 0)
+    {
+      <table class="rp-table" id="rp-classes">
+        <thead><tr><th>@L["Code"]</th><th>@L["Name"]</th><th>@L["Method"]</th><th>@L["Life (months)"]</th><th>@L["Yearly rate"]</th><th>@L["Status"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var c in _classes)
+          {
+            <tr data-code="@c.Code" class="@(c.IsActive ? "" : "rp-inactive")">
+              <td>@c.Code</td><td>@Name(c.NameEn, c.NameAr)</td><td>@MethodText(c.Method)</td>
+              <td><bdi dir="ltr">@c.LifeMonths</bdi></td>
+              <td><bdi dir="ltr">@(c.Method == "declining-balance" ? c.RatePercent.ToString("0.##", CultureInfo.InvariantCulture) + "%" : "-")</bdi></td>
+              <td>@(c.IsActive ? L["Active"] : L["Inactive"])</td>
+              <td class="rp-row-actions-cell"><button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small rp-c-edit" @onclick="() => Edit(c)" disabled="@Busy">@L["Edit"]</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+
+    @if (_form is { } f)
+    {
+      <form class="rp-form rp-status" id="rp-c-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        @if (f.Version is null)
+        {
+          <label class="rp-field">@L["Code"]<input id="rp-c-code" class="mud-input-slot" dir="ltr" required maxlength="20" @bind="f.Code" /></label>
+        }
+        <label class="rp-field">@L["Name in English"]<input id="rp-c-en" class="mud-input-slot" dir="auto" maxlength="200" @bind="f.NameEn" /></label>
+        <label class="rp-field">@L["Name in Arabic"]<input id="rp-c-ar" class="mud-input-slot" dir="auto" maxlength="200" @bind="f.NameAr" /></label>
+        <label class="rp-field">@L["Method"]
+          <select id="rp-c-method" class="mud-input-slot" @bind="f.Method">
+            <option value="straight-line">@L["Straight line"]</option>
+            <option value="declining-balance">@L["Declining balance"]</option>
+          </select>
+        </label>
+        <label class="rp-field">@L["Life (months)"]<input id="rp-c-life" type="number" min="1" max="1200" class="mud-input-slot" dir="ltr" @bind="f.LifeMonths" /></label>
+        @if (f.Method == "declining-balance")
+        {
+          <label class="rp-field">@L["Yearly rate (%)"]<input id="rp-c-rate" type="number" min="0.01" max="100" step="0.01" class="mud-input-slot" dir="ltr" @bind="f.RatePercent" /></label>
+        }
+        @if (f.Version is not null)
+        {
+          <label class="rp-field rp-check"><input id="rp-c-active" type="checkbox" @bind="f.IsActive" />@L["Active"]</label>
+        }
+        <div class="rp-row-actions">
+          <button type="submit" id="rp-c-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    }
+    else
+    {
+      <button type="button" id="rp-c-new" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="New" disabled="@(Busy || _company.Length == 0)">@L["New class"]</button>
+    }
+  </section>
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class ClassForm
+  {
+    public string Code { get; set; } = "";
+    public string? NameEn { get; set; }
+    public string? NameAr { get; set; }
+    public string Method { get; set; } = "straight-line";
+    public int LifeMonths { get; set; } = 60;
+    public decimal RatePercent { get; set; }
+    public bool IsActive { get; set; } = true;
+    public int? Version { get; set; }
+  }
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private List<ClassDto> _classes = [];
+  private ClassForm? _form;
+  private bool _loaded;
+
+  private string MethodText(string method) => method == "declining-balance" ? L["Declining balance"] : L["Straight line"];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _company = _companies.FirstOrDefault()?.Code ?? "";
+    });
+    await LoadAsync();
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    _form = null;
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(async () => _classes = [.. await Api.ListClassesAsync(_company)]);
+    _loaded = true;
+  }
+
+  private void New() => _form = new ClassForm();
+
+  private void Edit(ClassDto c) => _form = new ClassForm
+  {
+    Code = c.Code, NameEn = c.NameEn, NameAr = c.NameAr, Method = c.Method, LifeMonths = c.LifeMonths, RatePercent = c.RatePercent, IsActive = c.IsActive, Version = c.Version
+  };
+
+  private async Task SaveAsync()
+  {
+    if (_form is not { } f) return;
+    var input = new ClassInput { NameEn = f.NameEn, NameAr = f.NameAr, Method = f.Method, LifeMonths = f.LifeMonths, RatePercent = f.Method == "declining-balance" ? f.RatePercent : 0 };
+    await RunAsync(async () =>
+    {
+      if (f.Version is { } version) await Api.UpdateClassAsync(_company, f.Code, new ClassEdit { Version = version, Input = input, IsActive = f.IsActive });
+      else await Api.CreateClassAsync(_company, new NewClass { Code = f.Code, Input = input });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _form = null;
+    }, then: LoadAsync);
+  }
+}

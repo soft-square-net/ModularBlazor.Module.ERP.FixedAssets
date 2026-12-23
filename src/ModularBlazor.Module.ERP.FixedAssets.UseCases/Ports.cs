@@ -10,3 +10,8 @@ public interface ICompanyLookup
 }
 
 public sealed class MasterDataUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+
+internal static class Stale
+{
+    public static string Message(string what) => $"{what} was changed by someone else; reload it and try again.";
+}

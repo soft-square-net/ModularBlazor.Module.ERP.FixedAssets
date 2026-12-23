@@ -1,0 +1,292 @@
+@page "/erp-fixedassets/assets"
+@inherits FixedAssetsPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* The asset register of a company: search, page, add, change, and import from Excel. *@
+
+<PageHeader Title="@L["Asset register"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <label class="rp-field">@L["Company"]
+      <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  @* Plain tables, inputs and file picker below: MudTail has no list component with row actions, no form components and no file input yet. *@
+  <section class="mud-paper mud-elevation-2 rp-card" id="rp-assets-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Assets"]</h2>
+    <div class="rp-toolbar">
+      <label class="rp-field">@L["Search"]<input id="rp-search" class="mud-input-slot" dir="auto" @bind="_search" @bind:event="onchange" @bind:after="SearchAsync" /></label>
+      <label class="rp-field">@L["Status"]
+        <select id="rp-status" class="mud-input-slot" @bind="_status" @bind:after="SearchAsync">
+          <option value="">@L["All"]</option>
+          <option value="active">@L["Active"]</option>
+          <option value="disposed">@L["Disposed"]</option>
+        </select>
+      </label>
+      <button type="button" id="rp-new" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="New" disabled="@(Busy || _company.Length == 0)">@L["New asset"]</button>
+      <button type="button" id="rp-open-import" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="OpenImport" disabled="@(Busy || _company.Length == 0)">@L["Import"]</button>
+    </div>
+
+    @if (_loaded && _page.Items.Count == 0)
+    {
+      <p class="mud-typography mud-typography-body2 rp-muted" id="rp-no-assets">@L["No assets yet."]</p>
+    }
+    else if (_page.Items.Count > 0)
+    {
+      <table class="rp-table" id="rp-assets">
+        <thead><tr><th>@L["Number"]</th><th>@L["Name"]</th><th>@L["Class"]</th><th>@L["In service"]</th><th class="rp-num">@L["Cost"]</th><th class="rp-num">@L["Residual value"]</th><th>@L["Status"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var a in _page.Items)
+          {
+            <tr data-number="@a.Number" class="@(a.Status == "active" ? "" : "rp-inactive")">
+              <td>@a.Number</td><td>@Name(a.NameEn, a.NameAr)</td><td>@a.ClassCode</td>
+              <td><bdi dir="ltr">@a.InServiceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></td>
+              <td class="rp-num"><bdi dir="ltr">@a.Cost.ToString("N2", CultureInfo.InvariantCulture)</bdi></td>
+              <td class="rp-num"><bdi dir="ltr">@a.ResidualValue.ToString("N2", CultureInfo.InvariantCulture)</bdi></td>
+              <td>@(a.Status == "active" ? L["Active"] : L["Disposed"])</td>
+              <td class="rp-row-actions-cell">
+                @if (a.Status == "active")
+                {
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small rp-a-edit" @onclick="() => Edit(a)" disabled="@Busy">@L["Edit"]</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <div class="rp-toolbar" id="rp-paging">
+        <span class="mud-typography mud-typography-body2 rp-muted">@L["{0} assets, page {1} of {2}", _page.Total, _page.Page, Pages]</span>
+        <button type="button" id="rp-prev" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => GoToAsync(_page.Page - 1)" disabled="@(Busy || _page.Page <= 1)">@L["Previous"]</button>
+        <button type="button" id="rp-next" class="mud-button-root mud-button-text mud-button-primary mud-button-small" @onclick="() => GoToAsync(_page.Page + 1)" disabled="@(Busy || _page.Page >= Pages)">@L["Next"]</button>
+      </div>
+    }
+  </section>
+
+  @if (_form is { } f)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-a-card">
+      <h2 class="mud-typography mud-typography-h6">@(f.Version is null ? L["New asset"] : L["Edit asset {0}", f.Number])</h2>
+      <form class="rp-form" id="rp-a-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        @if (f.Version is null)
+        {
+          <label class="rp-field">@L["Number"]<input id="rp-a-number" class="mud-input-slot" dir="ltr" required maxlength="20" @bind="f.Number" /></label>
+        }
+        <label class="rp-field">@L["Name in English"]<input id="rp-a-en" class="mud-input-slot" dir="auto" maxlength="200" @bind="f.NameEn" /></label>
+        <label class="rp-field">@L["Name in Arabic"]<input id="rp-a-ar" class="mud-input-slot" dir="auto" maxlength="200" @bind="f.NameAr" /></label>
+        <label class="rp-field">@L["Class"]
+          <select id="rp-a-class" class="mud-input-slot" @bind="f.ClassCode" @bind:after="ClassChosen">
+            <option value="">@L["Choose a class"]</option>
+            @foreach (var c in _classes.Where(c => c.IsActive || c.Code == f.ClassCode))
+            {
+              <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+            }
+          </select>
+        </label>
+        <label class="rp-field">@L["Cost"]<input id="rp-a-cost" type="number" min="0.01" step="0.01" class="mud-input-slot" dir="ltr" @bind="f.Cost" /></label>
+        <label class="rp-field">@L["Residual value"]<input id="rp-a-residual" type="number" min="0" step="0.01" class="mud-input-slot" dir="ltr" @bind="f.ResidualValue" /></label>
+        <label class="rp-field">@L["In service"]<input id="rp-a-date" type="date" class="mud-input-slot" dir="ltr" @bind="f.InServiceDate" /></label>
+        <label class="rp-field">@L["Method"]
+          <select id="rp-a-method" class="mud-input-slot" @bind="f.Method">
+            <option value="straight-line">@L["Straight line"]</option>
+            <option value="declining-balance">@L["Declining balance"]</option>
+          </select>
+        </label>
+        <label class="rp-field">@L["Life (months)"]<input id="rp-a-life" type="number" min="1" max="1200" class="mud-input-slot" dir="ltr" @bind="f.LifeMonths" /></label>
+        @if (f.Method == "declining-balance")
+        {
+          <label class="rp-field">@L["Yearly rate (%)"]<input id="rp-a-rate" type="number" min="0.01" max="100" step="0.01" class="mud-input-slot" dir="ltr" @bind="f.RatePercent" /></label>
+        }
+        <label class="rp-field">@L["Location"]<input id="rp-a-location" class="mud-input-slot" dir="auto" maxlength="200" @bind="f.Location" /></label>
+        <label class="rp-field">@L["Reference (bill)"]<input id="rp-a-ref" class="mud-input-slot" dir="auto" maxlength="100" @bind="f.Reference" /></label>
+        <label class="rp-field">@L["Notes"]<input id="rp-a-notes" class="mud-input-slot" dir="auto" maxlength="500" @bind="f.Notes" /></label>
+        <div class="rp-row-actions">
+          <button type="submit" id="rp-a-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (_import is not null)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-import-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Import assets"]</h2>
+      <p class="mud-typography mud-typography-body2">@L["An Excel (.xlsx) or CSV file. The first row names the columns: Number, Name (English), Name (Arabic), Class, Cost, Residual value, In service, Location, Reference. Each asset takes the terms of its class. Numbers already in the register are left as they are."]</p>
+      <InputFile id="rp-file" accept=".xlsx,.csv" OnChange="CheckFileAsync" />
+      @if (_import.Result is { } result)
+      {
+        <p class="mud-typography mud-typography-body1" id="rp-import-summary">@L["{0} assets to add, {1} already in the register.", result.Added, result.Skipped.Count]</p>
+        @if (result.Problems.Count > 0)
+        {
+          <p class="mud-typography mud-typography-body2 rp-error" role="alert">@L["Nothing can be imported until the file is corrected."]</p>
+          <ul class="rp-problems">
+            @foreach (var p in result.Problems.Take(50))
+            {
+              <li>@L["Row {0}: {1}", p.Row, p.Message]</li>
+            }
+          </ul>
+        }
+      }
+      <div class="rp-row-actions">
+        <button type="button" id="rp-import" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ImportAsync"
+                disabled="@(Busy || _import.Result is not { Added: > 0, Problems.Count: 0 })">@L["Import"]</button>
+        <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _import = null">@L["Cancel"]</button>
+      </div>
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class AssetForm
+  {
+    public string Number { get; set; } = "";
+    public string? NameEn { get; set; }
+    public string? NameAr { get; set; }
+    public string ClassCode { get; set; } = "";
+    public decimal Cost { get; set; }
+    public decimal ResidualValue { get; set; }
+    public DateTime? InServiceDate { get; set; } = DateTime.Today;
+    public string Method { get; set; } = "straight-line";
+    public int LifeMonths { get; set; } = 60;
+    public decimal RatePercent { get; set; }
+    public string? Location { get; set; }
+    public string? Reference { get; set; }
+    public string? Notes { get; set; }
+    public int? Version { get; set; }
+  }
+
+  private sealed class ImportForm
+  {
+    public byte[] Content { get; set; } = [];
+    public ImportResult? Result { get; set; }
+  }
+
+  private const int MaxFileBytes = 2 * 1024 * 1024;
+  private const int PageSize = 20;
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private List<ClassDto> _classes = [];
+  private AssetPage _page = new() { Items = [], Page = 1, PageSize = PageSize };
+  private string? _search;
+  private string _status = "";
+  private AssetForm? _form;
+  private ImportForm? _import;
+  private bool _loaded;
+
+  private int Pages => Math.Max(1, (_page.Total + PageSize - 1) / PageSize);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _company = _companies.FirstOrDefault()?.Code ?? "";
+    });
+    await LoadAsync(1);
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    (_form, _import) = (null, null);
+    await LoadAsync(1);
+  }
+
+  private Task SearchAsync() => LoadAsync(1);
+
+  private Task GoToAsync(int page) => LoadAsync(page);
+
+  private async Task LoadAsync(int page)
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(async () =>
+    {
+      _classes = [.. await Api.ListClassesAsync(_company)];
+      _page = await Api.ListAssetsAsync(_company, _search, _status.Length == 0 ? null : _status, page, PageSize);
+    });
+    _loaded = true;
+  }
+
+  private void New()
+  {
+    (_import, _form) = (null, new AssetForm());
+  }
+
+  private void OpenImport() => (_form, _import) = (null, new ImportForm());
+
+  private void Edit(AssetDto a) => (_import, _form) = (null, new AssetForm
+  {
+    Number = a.Number, NameEn = a.NameEn, NameAr = a.NameAr, ClassCode = a.ClassCode, Cost = a.Cost, ResidualValue = a.ResidualValue,
+    InServiceDate = a.InServiceDate.ToDateTime(TimeOnly.MinValue), Method = a.Method, LifeMonths = a.LifeMonths, RatePercent = a.RatePercent,
+    Location = a.Location, Reference = a.Reference, Notes = a.Notes, Version = a.Version
+  });
+
+  /// <summary>A new asset starts from its class's terms; they can be changed on the form.</summary>
+  private void ClassChosen()
+  {
+    if (_form is not { Version: null } f || _classes.FirstOrDefault(c => c.Code == f.ClassCode) is not { } c) return;
+    (f.Method, f.LifeMonths, f.RatePercent) = (c.Method, c.LifeMonths, c.RatePercent);
+  }
+
+  private async Task SaveAsync()
+  {
+    if (_form is not { } f) return;
+    var input = new AssetInput
+    {
+      NameEn = f.NameEn, NameAr = f.NameAr, ClassCode = f.ClassCode, Cost = f.Cost, ResidualValue = f.ResidualValue,
+      InServiceDate = f.InServiceDate is { } d ? DateOnly.FromDateTime(d) : null,
+      Method = f.Method, LifeMonths = f.LifeMonths, RatePercent = f.Method == "declining-balance" ? f.RatePercent : 0,
+      Location = f.Location, Reference = f.Reference, Notes = f.Notes
+    };
+    await RunAsync(async () =>
+    {
+      if (f.Version is { } version) await Api.UpdateAssetAsync(_company, f.Number, new AssetEdit { Version = version, Input = input });
+      else await Api.CreateAssetAsync(_company, new NewAsset { Number = f.Number, Input = input });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _form = null;
+    }, then: () => LoadAsync(_page.Page));
+  }
+
+  private async Task CheckFileAsync(InputFileChangeEventArgs e)
+  {
+    if (_import is not { } import) return;
+    import.Result = null;
+    await RunAsync(async () =>
+    {
+      if (e.File.Size > MaxFileBytes) throw new InvalidOperationException(L["The file is larger than 2 MB."]);
+      using var buffer = new MemoryStream();
+      await using (var stream = e.File.OpenReadStream(MaxFileBytes)) await stream.CopyToAsync(buffer);
+      import.Content = buffer.ToArray();
+      import.Result = await Api.ImportAssetsAsync(_company, new ImportRequest { Content = import.Content, Preview = true });
+    });
+  }
+
+  private async Task ImportAsync()
+  {
+    if (_import is not { } import) return;
+    await RunAsync(async () =>
+    {
+      var result = await Api.ImportAssetsAsync(_company, new ImportRequest { Content = import.Content, Preview = false });
+      if (!result.Saved) { import.Result = result; return; }
+      await MudTail.ToastAsync(L["{0} assets added.", result.Added], "success");
+      _import = null;
+    }, then: () => LoadAsync(1));
+  }
+}

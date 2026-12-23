@@ -10,3 +10,5 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
 // Its group in the main menu. The title is English; i18n/ar.json translates it.
 [assembly: MenuGroup("fixedassets", "FixedAssets", Icon = "chart-bar", Order = 60)]
 [assembly: MenuLink("erp-fixedassets-dashboard", "Dashboard", "erp-fixedassets/dashboard", Parent = "fixedassets", Order = 0)]
+[assembly: MenuLink("erp-fixedassets-assets", "Asset register", "erp-fixedassets/assets", Parent = "fixedassets", Order = 10)]
+[assembly: MenuLink("erp-fixedassets-classes", "Asset classes", "erp-fixedassets/classes", Parent = "fixedassets", Order = 20)]

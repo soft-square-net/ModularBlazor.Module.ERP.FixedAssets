@@ -3,13 +3,19 @@ namespace ModularBlazor.Module.ERP.FixedAssets.UseCases;
 public static class FixedAssetsPermissions
 {
     public const string Read = "erp-fixedassets.read";
+    public const string ClassesWrite = "erp-fixedassets.classes.write";
+    public const string AssetsRead = "erp-fixedassets.assets.read";
+    public const string AssetsWrite = "erp-fixedassets.assets.write";
 
     /// <summary>Declared from FA0 so grants can be given early; nothing uses it until FA4.</summary>
     public const string Export = "erp-fixedassets.export";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
-        new(Read, "View the asset register and its reports for the companies the user may see"),
+        new(Read, "View the asset dashboard of the companies the user may see"),
+        new(AssetsRead, "View the asset register and the asset classes"),
+        new(AssetsWrite, "Register, change and import assets"),
+        new(ClassesWrite, "Add and change asset classes and their default depreciation terms"),
         new(Export, "Download the register and reports as Excel files (nothing offers it before FA4)")
     ];
 }

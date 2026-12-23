@@ -5,9 +5,9 @@ namespace ModularBlazor.Module.ERP.FixedAssets.UnitTests;
 public sealed class PermissionsAndEvents
 {
     [Fact]
-    public void ThePermissionsAreReadAndExportUnderThePrefix()
+    public void ThePermissionsAreUnderThePrefix()
     {
-        FixedAssetsPermissions.All.Select(p => p.Name).ShouldBe(["erp-fixedassets.read", "erp-fixedassets.export"]);
+        FixedAssetsPermissions.All.Select(p => p.Name).OrderBy(n => n).ShouldBe(["erp-fixedassets.assets.read", "erp-fixedassets.assets.write", "erp-fixedassets.classes.write", "erp-fixedassets.export", "erp-fixedassets.read"]);
     }
 
     [Fact]

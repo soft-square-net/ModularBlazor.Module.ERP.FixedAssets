@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
+using ModularBlazor.Module.ERP.FixedAssets.Core.AssetAggregate;
 using ModularBlazor.Module.ERP.FixedAssets.Core.CompanyAggregate;
 
 namespace ModularBlazor.Module.ERP.FixedAssets.Infrastructure.Data;
@@ -19,6 +20,8 @@ public sealed class FixedAssetsDbContext(DbContextOptions<FixedAssetsDbContext> 
     protected override bool UsesIntegrationEvents => true;
 
     public DbSet<CompanyCopy> Companies => Set<CompanyCopy>();
+    public DbSet<AssetClass> AssetClasses => Set<AssetClass>();
+    public DbSet<Asset> Assets => Set<Asset>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

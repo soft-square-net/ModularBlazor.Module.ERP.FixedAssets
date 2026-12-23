@@ -9,5 +9,7 @@ public sealed class FixedAssetsRoutes : ICarterModule
     {
         // Problem details on the module's own groups (module code, unloads with it). One tag keeps one typed client (FixedAssetsClient).
         DashboardEndpoints.Map(app.MapGroup("/dashboard").WithTags("FixedAssets").AddEndpointFilter<FixedAssetsProblemsFilter>());
+        ClassEndpoints.Map(app.MapGroup("/classes").WithTags("FixedAssets").AddEndpointFilter<FixedAssetsProblemsFilter>());
+        AssetEndpoints.Map(app.MapGroup("/assets").WithTags("FixedAssets").AddEndpointFilter<FixedAssetsProblemsFilter>());
     }
 }

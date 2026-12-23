@@ -45,10 +45,31 @@ public sealed class FakeApi : HttpMessageHandler
 {
     public List<(string Method, string Path)> Calls { get; } = [];
 
+    /// <summary>The body of every call that had one, with its method and path.</summary>
+    public List<(string Method, string Path, string Body)> Bodies { get; } = [];
+
     public Dictionary<string, string> Answers { get; } = new()
     {
         ["/api/erp-masterdata/companies"] = """
             [ { "code": "HQ", "nameEn": "Nile Press", "nameAr": "دار النيل", "baseCurrency": "EGP" } ]
+            """,
+        ["/api/erp-fixedassets/classes/HQ"] = """
+            [ { "companyCode": "HQ", "code": "VEH", "nameEn": "Vehicles", "nameAr": "مركبات", "method": "straight-line", "lifeMonths": 60, "ratePercent": 0, "isActive": true, "version": 0 },
+              { "companyCode": "HQ", "code": "IT", "nameEn": "Computers", "nameAr": "حاسبات", "method": "declining-balance", "lifeMonths": 36, "ratePercent": 30, "isActive": true, "version": 2 } ]
+            """,
+        ["/api/erp-fixedassets/assets/HQ"] = """
+            { "items": [ { "companyCode": "HQ", "number": "A1", "nameEn": "Delivery van", "nameAr": "سيارة توصيل", "classCode": "VEH", "cost": 100000, "residualValue": 10000,
+                           "inServiceDate": "2026-03-01", "method": "straight-line", "lifeMonths": 60, "ratePercent": 0, "location": "Cairo", "reference": null, "notes": null, "status": "active", "version": 0 } ],
+              "page": 1, "pageSize": 20, "total": 1 }
+            """,
+        ["POST /api/erp-fixedassets/assets/HQ/import"] = """
+            { "added": 2, "skipped": ["A1"], "problems": [], "saved": false }
+            """,
+        ["POST /api/erp-fixedassets/assets/HQ"] = """
+            { "companyCode": "HQ", "number": "A2", "nameEn": "x", "nameAr": "x", "classCode": "VEH", "cost": 1, "residualValue": 0, "inServiceDate": "2026-03-01", "method": "straight-line", "lifeMonths": 60, "ratePercent": 0, "status": "active", "version": 0 }
+            """,
+        ["POST /api/erp-fixedassets/classes/HQ"] = """
+            { "companyCode": "HQ", "code": "NEW", "nameEn": "x", "nameAr": "x", "method": "straight-line", "lifeMonths": 12, "ratePercent": 0, "isActive": true, "version": 0 }
             """,
         ["/api/erp-fixedassets/dashboard/HQ"] = """
             { "companyCode": "HQ", "nameEn": "Nile Press", "nameAr": "دار النيل", "baseCurrency": "EGP", "generatedAt": "2027-03-15T09:00:00+00:00", "tiles": [] }
@@ -59,8 +80,9 @@ public sealed class FakeApi : HttpMessageHandler
     {
         var path = request.RequestUri!.AbsolutePath.TrimEnd('/');
         Calls.Add((request.Method.Method, path));
-        return Task.FromResult(Answers.TryGetValue(path, out var json)
-            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") }
+        if (request.Content is { } content) Bodies.Add((request.Method.Method, path, content.ReadAsStringAsync(cancellationToken).Result));
+        return Task.FromResult(Answers.TryGetValue(request.Method.Method + " " + path, out var json) || Answers.TryGetValue(path, out json)
+            ? new HttpResponseMessage(request.Method == HttpMethod.Post && !path.EndsWith("/import") ? HttpStatusCode.Created : HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") }
             : new HttpResponseMessage(HttpStatusCode.NotFound));
     }
 }
