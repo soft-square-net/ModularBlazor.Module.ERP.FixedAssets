@@ -122,6 +122,18 @@ public sealed class FakeApi : HttpMessageHandler
             { "companyCode": "HQ", "assetNumber": "A1", "classCode": "VEH", "kind": "sale", "date": "2027-04-20", "currency": "EGP", "cost": 60000, "accumulated": 14000, "catchUp": 2000, "bookValue": 46000,
               "proceeds": 50000, "gainOrLoss": 4000, "note": null, "version": 3, "ledgerStatus": "pending", "ledgerEntry": null, "ledgerCode": null, "ledgerReason": null }
             """,
+        ["/api/erp-fixedassets/reports/HQ/register"] = """
+            { "companyCode": "HQ", "currency": "EGP", "year": 2027, "month": 3,
+              "rows": [ { "number": "A1", "nameEn": "Van", "nameAr": "عربة", "classCode": "VEH", "inServiceDate": "2026-03-01", "cost": 60000, "residualValue": 0, "accumulated": 13000, "bookValue": 47000, "location": "Cairo" } ],
+              "classes": [ { "classCode": "VEH", "assets": 1, "cost": 60000, "accumulated": 13000, "bookValue": 47000 } ], "cost": 60000, "accumulated": 13000, "bookValue": 47000 }
+            """,
+        ["/api/erp-fixedassets/reports/HQ/register/export"] = """
+            { "fileName": "asset-register-HQ-2027-03.xlsx", "content": "UEsDBA==" }
+            """,
+        ["/api/erp-fixedassets/reports/HQ/depreciation"] = """
+            { "companyCode": "HQ", "currency": "EGP", "year": 2027, "classes": [ "VEH" ],
+              "months": [ { "month": 1, "run": true, "amounts": [ 1000 ], "total": 1000 }, { "month": 2, "run": false, "amounts": [ 0 ], "total": 0 } ], "classTotals": [ 1000 ], "total": 1000 }
+            """,
         ["/api/erp-fixedassets/dashboard/HQ"] = """
             { "companyCode": "HQ", "nameEn": "Nile Press", "nameAr": "دار النيل", "baseCurrency": "EGP", "generatedAt": "2027-03-15T09:00:00+00:00", "tiles": [] }
             """,

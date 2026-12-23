@@ -3,7 +3,7 @@
   "info": {
     "title": "FixedAssets",
     "description": "ERP fixed assets: the asset register and monthly depreciation, booked through Finance. This slice (FA0) has the module, its company copy and an empty page.",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "servers": [
     {
@@ -733,6 +733,196 @@
         }
       }
     },
+    "/api/erp-fixedassets/reports/{company}/register": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "FixedAssets_GetRegister",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-fixedassets/reports/{company}/register/export": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "FixedAssets_ExportRegister",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "arabic",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-fixedassets/reports/{company}/depreciation": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "FixedAssets_GetDepreciation",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepreciationReportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-fixedassets/reports/{company}/depreciation/export": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "FixedAssets_ExportDepreciation",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "arabic",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-fixedassets/assets/{company}": {
       "get": {
         "tags": [
@@ -1371,6 +1561,82 @@
           }
         }
       },
+      "DepreciationMonthDto": {
+        "required": [
+          "month",
+          "run",
+          "amounts",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "run": {
+            "type": "boolean"
+          },
+          "amounts": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "DepreciationReportDto": {
+        "required": [
+          "companyCode",
+          "currency",
+          "year",
+          "classes",
+          "months",
+          "classTotals",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepreciationMonthDto"
+            }
+          },
+          "classTotals": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "DisposalDto": {
         "required": [
           "companyCode",
@@ -1517,6 +1783,22 @@
           }
         }
       },
+      "ExportDto": {
+        "required": [
+          "fileName",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "format": "byte"
+          }
+        }
+      },
       "FiguresDto": {
         "required": [
           "cost",
@@ -1643,6 +1925,146 @@
           },
           "input": {
             "$ref": "#/components/schemas/ClassInput"
+          }
+        }
+      },
+      "RegisterClassDto": {
+        "required": [
+          "classCode",
+          "assets",
+          "cost",
+          "accumulated",
+          "bookValue"
+        ],
+        "type": "object",
+        "properties": {
+          "classCode": {
+            "type": "string"
+          },
+          "assets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cost": {
+            "type": "number",
+            "format": "double"
+          },
+          "accumulated": {
+            "type": "number",
+            "format": "double"
+          },
+          "bookValue": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "RegisterDto": {
+        "required": [
+          "companyCode",
+          "currency",
+          "year",
+          "month",
+          "rows",
+          "classes",
+          "cost",
+          "accumulated",
+          "bookValue"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterRowDto"
+            }
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterClassDto"
+            }
+          },
+          "cost": {
+            "type": "number",
+            "format": "double"
+          },
+          "accumulated": {
+            "type": "number",
+            "format": "double"
+          },
+          "bookValue": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "RegisterRowDto": {
+        "required": [
+          "number",
+          "nameEn",
+          "nameAr",
+          "classCode",
+          "inServiceDate",
+          "cost",
+          "residualValue",
+          "accumulated",
+          "bookValue",
+          "location"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "classCode": {
+            "type": "string"
+          },
+          "inServiceDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "cost": {
+            "type": "number",
+            "format": "double"
+          },
+          "residualValue": {
+            "type": "number",
+            "format": "double"
+          },
+          "accumulated": {
+            "type": "number",
+            "format": "double"
+          },
+          "bookValue": {
+            "type": "number",
+            "format": "double"
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

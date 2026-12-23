@@ -5,7 +5,6 @@
   "Currency": "العملة",
   "Generated at": "وقت الإنشاء",
   "No assets yet": "لا توجد أصول بعد",
-  "The asset register and depreciation arrive in the next slices. Nothing is calculated here yet.": "سجل الأصول والإهلاك يصلان في الشرائح القادمة. لا يُحسب أي شيء هنا بعد.",
   "400: no tenant. Assets belong to a tenant: sign in to one (your organisation) to use them.": "400: لا توجد جهة مستأجرة. سجّل الدخول إلى جهتك لاستخدام هذه الصفحة.",
   "401: the gateway did not accept the access token. Sign in again.": "401: لم تقبل البوابة رمز الدخول. سجّل الدخول من جديد.",
   "your account lacks the permission for this (erp-fixedassets.* in this tenant).": "حسابك لا يملك الصلاحية لهذا (erp-fixedassets.* في هذه الجهة).",
@@ -112,5 +111,16 @@
   "Finance": "المالية",
   "Booked as entry {0}": "سُجّل بالقيد {0}",
   "Refused: {0}": "مرفوض: {0}",
-  "Waiting for Finance": "بانتظار المالية"
+  "Waiting for Finance": "بانتظار المالية",
+  "Asset reports": "تقارير الأصول",
+  "Show": "عرض",
+  "Asset register at the end of {0}": "سجل الأصول في نهاية {0}",
+  "Depreciation to date is worked out from each asset's own terms, in {0}.": "يُحسب مجمع الإهلاك من شروط كل أصل، بعملة {0}.",
+  "No assets in service at that date.": "لا توجد أصول عاملة في هذا التاريخ.",
+  "Depreciation in {0}": "الإهلاك في {0}",
+  "Only months with an approved depreciation run are counted.": "تُحتسب فقط الشهور التي لها دورة إهلاك معتمدة.",
+  "No approved depreciation run in that year.": "لا توجد دورة إهلاك معتمدة في هذه السنة.",
+  "Export to Excel": "تصدير إلى Excel",
+  "Download {0}": "تنزيل {0}",
+  "Register your first asset and its figures appear here.": "سجّل أول أصل وستظهر أرقامه هنا."
 }

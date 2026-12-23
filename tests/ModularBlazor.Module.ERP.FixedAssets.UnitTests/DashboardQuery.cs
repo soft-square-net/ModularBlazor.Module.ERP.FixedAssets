@@ -1,5 +1,8 @@
 using Ardalis.Specification;
+using ModularBlazor.Module.ERP.FixedAssets.Core.AssetAggregate;
 using ModularBlazor.Module.ERP.FixedAssets.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.FixedAssets.Core.DisposalAggregate;
+using ModularBlazor.Module.ERP.FixedAssets.Core.RunAggregate;
 using ModularBlazor.Module.ERP.FixedAssets.UseCases;
 using ModularBlazor.Module.ERP.FixedAssets.UseCases.Companies;
 using ModularBlazor.Module.ERP.FixedAssets.UseCases.Dashboard;
@@ -19,11 +22,13 @@ public sealed class DashboardQuery
         copies.FirstOrDefaultAsync(Arg.Any<ISpecification<CompanyCopy>>(), Arg.Any<CancellationToken>()).Returns(known);
         var lookup = Substitute.For<ICompanyLookup>();
         lookup.FindAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(atMasterData);
-        return new GetDashboardHandler(new CompanyDirectory(copies, lookup), new Clock());
+        var assets = Substitute.For<IReadRepository<Asset>>();
+        assets.ListAsync(Arg.Any<ISpecification<Asset>>(), Arg.Any<CancellationToken>()).Returns([]);
+        return new GetDashboardHandler(new CompanyDirectory(copies, lookup), assets, Substitute.For<IReadRepository<AssetDisposal>>(), Substitute.For<IReadRepository<DepreciationRun>>(), new Clock());
     }
 
     [Fact]
-    public async Task AKnownCompanyGivesItsHeaderAndNoTiles()
+    public async Task AKnownCompanyWithNoAssetsGivesItsHeaderAndNoTiles()
     {
         var result = await Handler(CompanyCopy.Create("HQ", "Nile Press", "دار النيل", "EGP", true, 1)).Handle(new GetDashboardQuery("hq"), CancellationToken.None);
 

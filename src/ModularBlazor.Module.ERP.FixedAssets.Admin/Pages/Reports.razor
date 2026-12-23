@@ -1,0 +1,135 @@
+@page "/erp-fixedassets/reports"
+@inherits FixedAssetsPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* The register with book values at a month end, and depreciation by class and month for a year; each can be downloaded as an Excel file. *@
+
+<PageHeader Title="@L["Asset reports"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <label class="rp-field">@L["Company"]
+      <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+    <form class="rp-toolbar" id="rp-period-form" @onsubmit="LoadAsync" @onsubmit:preventDefault>
+      <label class="rp-field">@L["Year"]<input id="rp-year" type="number" min="2000" max="2100" class="mud-input-slot" dir="ltr" @bind="_year" /></label>
+      <label class="rp-field">@L["Month"]<input id="rp-month" type="number" min="1" max="12" class="mud-input-slot" dir="ltr" @bind="_month" /></label>
+      <button type="submit" id="rp-show" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@(Busy || _company.Length == 0)">@L["Show"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  @* Plain tables below: MudTail has no table component for figures with totals rows. *@
+  @if (_register is { } r)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-register-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Asset register at the end of {0}", $"{r.Year}-{r.Month:00}"]</h2>
+      <p class="mud-typography mud-typography-body2 rp-muted">@L["Depreciation to date is worked out from each asset's own terms, in {0}.", r.Currency]</p>
+      @if (r.Rows.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted" id="rp-register-empty">@L["No assets in service at that date."]</p>
+      }
+      else
+      {
+        <table class="rp-table" id="rp-register-classes">
+          <thead><tr><th>@L["Class"]</th><th class="rp-num">@L["Assets"]</th><th class="rp-num">@L["Cost"]</th><th class="rp-num">@L["Accumulated depreciation"]</th><th class="rp-num">@L["Book value"]</th></tr></thead>
+          <tbody>
+            @foreach (var c in r.Classes)
+            {
+              <tr data-class="@c.ClassCode"><td>@c.ClassCode</td><td class="rp-num">@c.Assets</td><td class="rp-num"><bdi dir="ltr">@Money(c.Cost)</bdi></td><td class="rp-num"><bdi dir="ltr">@Money(c.Accumulated)</bdi></td><td class="rp-num"><bdi dir="ltr">@Money(c.BookValue)</bdi></td></tr>
+            }
+          </tbody>
+          <tfoot><tr><th>@L["Total"]</th><th class="rp-num">@r.Rows.Count</th><th class="rp-num"><bdi dir="ltr">@Money(r.Cost)</bdi></th><th class="rp-num"><bdi dir="ltr">@Money(r.Accumulated)</bdi></th><th class="rp-num"><bdi dir="ltr" id="rp-register-book">@Money(r.BookValue)</bdi></th></tr></tfoot>
+        </table>
+        <table class="rp-table" id="rp-register">
+          <thead><tr><th>@L["Number"]</th><th>@L["Name"]</th><th>@L["Class"]</th><th>@L["In service"]</th><th class="rp-num">@L["Cost"]</th><th class="rp-num">@L["Accumulated depreciation"]</th><th class="rp-num">@L["Book value"]</th></tr></thead>
+          <tbody>
+            @foreach (var a in r.Rows)
+            {
+              <tr data-number="@a.Number"><td>@a.Number</td><td>@Name(a.NameEn, a.NameAr)</td><td>@a.ClassCode</td><td><bdi dir="ltr">@a.InServiceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></td>
+                <td class="rp-num"><bdi dir="ltr">@Money(a.Cost)</bdi></td><td class="rp-num"><bdi dir="ltr">@Money(a.Accumulated)</bdi></td><td class="rp-num"><bdi dir="ltr">@Money(a.BookValue)</bdi></td></tr>
+            }
+          </tbody>
+        </table>
+        <ExportButton About="@($"register-{r.CompanyCode}-{r.Year}-{r.Month}")" Export="@((client, arabic) => client.ExportRegisterAsync(r.CompanyCode, r.Year, r.Month, arabic))" />
+      }
+    </section>
+  }
+
+  @if (_depreciation is { } d)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-depreciation-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Depreciation in {0}", d.Year]</h2>
+      <p class="mud-typography mud-typography-body2 rp-muted">@L["Only months with an approved depreciation run are counted."]</p>
+      @if (d.Classes.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted" id="rp-depreciation-empty">@L["No approved depreciation run in that year."]</p>
+      }
+      else
+      {
+        <table class="rp-table" id="rp-depreciation">
+          <thead><tr><th>@L["Month"]</th>@foreach (var c in d.Classes) { <th class="rp-num">@c</th> }<th class="rp-num">@L["Total"]</th></tr></thead>
+          <tbody>
+            @foreach (var m in d.Months)
+            {
+              <tr data-month="@m.Month" class="@(m.Run ? "" : "rp-inactive")"><td><bdi dir="ltr">@($"{d.Year}-{m.Month:00}")</bdi></td>@foreach (var a in m.Amounts) { <td class="rp-num"><bdi dir="ltr">@Money(a)</bdi></td> }<td class="rp-num"><bdi dir="ltr">@Money(m.Total)</bdi></td></tr>
+            }
+          </tbody>
+          <tfoot><tr><th>@L["Total"]</th>@foreach (var t in d.ClassTotals) { <th class="rp-num"><bdi dir="ltr">@Money(t)</bdi></th> }<th class="rp-num"><bdi dir="ltr" id="rp-depreciation-total">@Money(d.Total)</bdi></th></tr></tfoot>
+        </table>
+        <ExportButton About="@($"depreciation-{d.CompanyCode}-{d.Year}")" Export="@((client, arabic) => client.ExportDepreciationAsync(d.CompanyCode, d.Year, arabic))" />
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private int _year = DateTime.Today.Year;
+  private int _month = DateTime.Today.Month;
+  private RegisterDto? _register;
+  private DepreciationReportDto? _depreciation;
+
+  private static string Money(double amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+  private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _company = _companies.FirstOrDefault()?.Code ?? "";
+    });
+    await LoadAsync();
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(async () =>
+    {
+      _register = await Api.GetRegisterAsync(_company, _year, _month);
+      _depreciation = await Api.GetDepreciationAsync(_company, _year);
+    });
+  }
+}

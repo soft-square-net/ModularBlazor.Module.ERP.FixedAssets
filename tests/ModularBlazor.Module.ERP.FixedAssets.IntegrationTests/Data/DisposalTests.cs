@@ -12,6 +12,8 @@ using ModularBlazor.Module.ERP.FixedAssets.Infrastructure.Data;
 using ModularBlazor.Module.ERP.FixedAssets.UseCases;
 using ModularBlazor.Module.ERP.FixedAssets.UseCases.Companies;
 using ModularBlazor.Module.ERP.FixedAssets.UseCases.Disposals;
+using ModularBlazor.Module.ERP.FixedAssets.UseCases.Dashboard;
+using ModularBlazor.Module.ERP.FixedAssets.UseCases.Reports;
 using ModularBlazor.Module.ERP.FixedAssets.UseCases.Runs;
 
 namespace ModularBlazor.Module.ERP.FixedAssets.IntegrationTests.Data;
@@ -111,7 +113,7 @@ public sealed class DisposalTests(PostgreSqlDatabase database) : IClassFixture<P
         await context.SaveChangesAsync(Ct);
         var refused = (await new GetDisposalHandler(Repo<AssetDisposal>(context)).Handle(new GetDisposalQuery("hq", "a1"), Ct)).Value;
         var again = (await new PostDisposalHandler(Repo<AssetDisposal>(context), EventsOf(context)).Handle(new PostDisposalCommand("hq", "A1", refused.Version), Ct)).Value;
-        await new EntryPostedHandler(Repo<DepreciationRun>(context), Repo<AssetDisposal>(context))
+        await new EntryPostedHandler(Repo<DepreciationRun>(context), Repo<AssetDisposal>(context), EventsOf(context))
             .HandleAsync(Answer(FixedAssetsEvents.EntryPosted, new EntryPosted(doc with { Version = 2 }, "HQ", "JE-5", new DateOnly(2027, 4, 20))), Ct);
         await context.SaveChangesAsync(Ct);
         var booked = (await new GetDisposalHandler(Repo<AssetDisposal>(context)).Handle(new GetDisposalQuery("hq", "A1"), Ct)).Value;
@@ -134,5 +136,27 @@ public sealed class DisposalTests(PostgreSqlDatabase database) : IClassFixture<P
 
         preview.Value.GainOrLoss.ShouldBe(4_000m);
         next.Lines.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task TheDashboardShowsTheFiguresOfARegisterWithAssetsAndTheReportsMatchIt()
+    {
+        await using var context = await WithVanAsync("disp5");   // van from 2026-03, run for 2027-02 approved
+        var clock = new Clock();   // 2027-04-25
+        var dashboard = await new GetDashboardHandler(new CompanyDirectory(Repo<CompanyCopy>(context), new NoCompanies()), Repo<Asset>(context), Repo<AssetDisposal>(context),
+            Repo<DepreciationRun>(context), clock).Handle(new GetDashboardQuery("hq"), Ct);
+        var register = await new GetRegisterHandler(Repo<Asset>(context), Repo<AssetDisposal>(context), new CompanyDirectory(Repo<CompanyCopy>(context), new NoCompanies()))
+            .Handle(new GetRegisterQuery("hq", 2027, 4), Ct);
+        var depreciation = await new GetDepreciationHandler(Repo<DepreciationRun>(context), new CompanyDirectory(Repo<CompanyCopy>(context), new NoCompanies()))
+            .Handle(new GetDepreciationQuery("hq", 2027), Ct);
+
+        var tiles = dashboard.Value.Tiles.ToDictionary(t => t.Code, t => t.Value);
+        tiles["assets"].ShouldBe("1");
+        tiles["cost"].ShouldBe("60,000.00 EGP");
+        tiles["book-value"].ShouldBe("46,000.00 EGP");        // April 2027 is month 14: 14,000 depreciated
+        tiles["depreciation-year"].ShouldBe("1,000.00 EGP");   // only February is an approved run
+        tiles["last-run"].ShouldBe("2027-02");
+        register.Value.BookValue.ShouldBe(46_000m);
+        (depreciation.Value.Total, depreciation.Value.Months[1].Run).ShouldBe((1_000m, true));
     }
 }

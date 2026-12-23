@@ -73,12 +73,13 @@ public sealed class CompanyCopyTests(PostgreSqlDatabase database) : IClassFixtur
     }
 
     [Fact]
-    public async Task TheDashboardOfAKnownCompanyIsEmptyAndOfAnUnknownOneNotFound()
+    public async Task TheDashboardOfACompanyWithNoAssetsIsEmptyAndOfAnUnknownOneNotFound()
     {
         await using var context = database.For("dash1");
         context.Add(CompanyCopy.Create("HQ", "Nile Press", "دار النيل", "EGP", true, 1));
         await context.SaveChangesAsync(Ct);
-        var handler = new GetDashboardHandler(new CompanyDirectory(new EfRepository<CompanyCopy>(context), new NoCompanies()), new Clock());
+        var handler = new GetDashboardHandler(new CompanyDirectory(new EfRepository<CompanyCopy>(context), new NoCompanies()), new EfRepository<Core.AssetAggregate.Asset>(context),
+            new EfRepository<Core.DisposalAggregate.AssetDisposal>(context), new EfRepository<Core.RunAggregate.DepreciationRun>(context), new Clock());
 
         var known = await handler.Handle(new GetDashboardQuery("hq"), Ct);
         var unknown = await handler.Handle(new GetDashboardQuery("NOPE"), Ct);

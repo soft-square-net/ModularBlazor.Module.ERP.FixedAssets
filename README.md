@@ -2,7 +2,7 @@
 
 Fixed assets for the ModularBlazor ERP: the asset register and monthly depreciation, booked through Finance. See `erp-architecture-plan.md`, phase 10 (slices FA0 to FA5).
 
-**Status: FA3 built (module version 0.4.0).** Asset classes, the register with import (FA1) and the monthly depreciation run (FA2), both pushed; and selling or scrapping an asset with its entry in Finance (FA3, not pushed).
+**Status: FA4 built (module version 0.5.0).** Asset classes, the register with import (FA1) and the monthly depreciation run (FA2), both pushed; selling or scrapping an asset with its entry in Finance (FA3, pushed), and the reports, dashboard and Reporting event (FA4, not pushed).
 
 ## Plan
 
@@ -11,8 +11,8 @@ Fixed assets for the ModularBlazor ERP: the asset register and monthly depreciat
 | FA0 **Done** | This repo: the module, company copy, permissions, an empty page; the eleventh module of the Suite (pushed, CI green) |
 | FA1 **Done** | Asset classes (default life, method, rate) and the register: cost, in-service date, residual value, class, location text, status; Excel import. The optional link to an Organization unit is **not built**: the location is free text, and the unit link waits until someone asks for it |
 | FA2 **Done** | Depreciation: monthly amounts (straight line, declining balance), a run per month approved by a second person, sent to Finance as one entry with totals per class (document type `asset-depreciation`, roles, never accounts) |
-| FA3 **Built (local)** | Disposal and sale: depreciation caught up to the month, gain or loss against the proceeds (document type `asset-disposal`) |
-| FA4 | Register with book value, depreciation by class and month, Excel; an event for Reporting's dashboard |
+| FA3 **Done** | Disposal and sale: depreciation caught up to the month, gain or loss against the proceeds (document type `asset-disposal`) |
+| FA4 **Built (local)** | Register with book value, depreciation by class and month, Excel; an event for Reporting's dashboard |
 | FA5 | Run in the Suite against a purchase bill and the ledger; replay for a module added later |
 
 Assumed until answered: the purchase of an asset is booked by Finance's bill as today and the register only records it; the accountant sets the posting rules and the depreciation rates by class; depreciation starts in the month the asset is put in service. Owner steps: the rates, month of purchase or month after, opening book value for assets bought before the system.
@@ -51,6 +51,18 @@ Permissions: `erp-fixedassets.disposals.read`, `.disposals.write` (dispose, send
 - **Screens**: "Sell or scrap" on a row of the register opens a form that must show the figures before it can be saved; the Disposals page lists them with their Finance status. Plain markup (no MudTail form or list components yet).
 - **Not built**: undoing a disposal (a wrongly disposed asset is corrected by the accountant in Finance for now), a second person's approval of a disposal, and assets bought before the system (no opening accumulated depreciation, see owner steps).
 - Tests: 50 unit, 21 integration (PostgreSQL, real outbox), 22 Admin. Migration `AssetDisposals` for the four engines (PostgreSQL tested). Not yet run in the Suite.
+
+## FA4: reports, dashboard and the event for Reporting
+
+Permissions used: `assets.read` (register), `runs.read` (depreciation), `export` (Excel files).
+
+- **Register** `GET /api/erp-fixedassets/reports/{company}/register?year=&month=`: the assets in service at the end of the month and not disposed of by then, each with cost, accumulated depreciation to that month (from the asset's own terms, so it works for any past month) and book value; totals and a summary per class. `.../register/export?year=&month=&arabic=` gives the same as an Excel file (two sheets: register, by class).
+- **Depreciation** `GET .../reports/{company}/depreciation?year=`: per class and month, **only from approved (or posted) runs**, so a month with no approved run shows 0 and is marked not run. `.../depreciation/export` is the Excel file.
+- **Dashboard** (`GET /api/erp-fixedassets/dashboard/{company}`): once a company has an asset it has five tiles: assets in service, cost, book value (this month), depreciation this year, latest approved run. Before that it stays empty.
+- **Event for Reporting** `erp-fixedassets.depreciation-posted.v1`: published when Finance's answer says a run is booked: company, year, month, currency, entry number, total and per class (class code, number of assets, amount). Never an asset's own figures. The version is the send number, so a run sent again replaces the earlier one. Reporting does not use it yet.
+- **Screens**: "Asset reports" (menu) shows the register and the year's depreciation with a download button each. Plain markup tables (MudTail has no table with totals rows yet), the same download link as Payroll.
+- Excel files have numbers as numbers and no formulas; a small writer inside the module, no library.
+- Tests: 54 unit, 22 integration, 25 Admin.
 
 ## Layout
 

@@ -9,6 +9,9 @@ public static class FixedAssetsEvents
     /// <summary>What this module asks Finance to book: depreciation totals per class, never an asset's own figures.</summary>
     public const string PostingRequested = "erp-fixedassets.posting-requested.v1";
 
+    /// <summary>A depreciation run Finance booked: totals per class for reports, never an asset's own figures. <c>Version</c> is the send number, so a later send replaces an earlier one.</summary>
+    public const string DepreciationPosted = "erp-fixedassets.depreciation-posted.v1";
+
     /// <summary>Finance's answers to this module's posting requests; the module's id is on the document of each.</summary>
     public const string EntryPosted = "erp-finance.entry-posted.v1";
     public const string PostingRejected = "erp-finance.posting-rejected.v1";

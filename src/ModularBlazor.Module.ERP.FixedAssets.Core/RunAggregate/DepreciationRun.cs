@@ -168,6 +168,12 @@ public sealed class RunsOfCompanySpec : Specification<DepreciationRun>
     public RunsOfCompanySpec(string company) => Query.Where(r => r.CompanyCode == company).OrderByDescending(r => r.Year).ThenByDescending(r => r.Month);
 }
 
+/// <summary>A company's runs of one year with their lines, for the depreciation report.</summary>
+public sealed class RunsWithLinesOfYearSpec : Specification<DepreciationRun>
+{
+    public RunsWithLinesOfYearSpec(string company, int year) => Query.Where(r => r.CompanyCode == company && r.Year == year).Include(r => r.Lines).AsNoTracking();
+}
+
 /// <summary>The company's latest run (by month), without its lines; the next run follows it.</summary>
 public sealed class LatestRunSpec : SingleResultSpecification<DepreciationRun>
 {

@@ -142,10 +142,18 @@ public sealed class RunTests(PostgreSqlDatabase database) : IClassFixture<Postgr
 
         var answer = new IntegrationEnvelope(Guid.NewGuid(), FixedAssetsEvents.EntryPosted, "t", "entry", DateTimeOffset.UnixEpoch, "test", "erp-finance",
             JsonSerializer.SerializeToElement(new EntryPosted(new DocumentRef("erp-fixedassets", "asset-depreciation", "HQ-2027-03", 1), "HQ", "JE-9", new DateOnly(2027, 3, 31)), IntegrationEnvelope.JsonOptions));
-        await new EntryPostedHandler(Repo<DepreciationRun>(context), Repo<AssetDisposal>(context)).HandleAsync(answer, Ct);
+        await new EntryPostedHandler(Repo<DepreciationRun>(context), Repo<AssetDisposal>(context), EventsOf(context)).HandleAsync(answer, Ct);
         await context.SaveChangesAsync(Ct);
         var posted = (await new GetRunHandler(Repo<DepreciationRun>(context)).Handle(new GetRunQuery("hq", 2027, 3), Ct)).Value;
         (posted.Status, posted.LedgerStatus, posted.LedgerEntry).ShouldBe(("posted", "posted", "JE-9"));
+
+        // Booking the run also tells Reporting: one event with the totals per class, written by the inbox handler's own save.
+        context.ChangeTracker.Clear();
+        var written = await context.Set<OutboxMessage>().Where(m => !before.Contains(m.Id)).ToListAsync(Ct);
+        written.Select(m => m.Type).ToArray().ShouldBe([FixedAssetsEvents.PostingRequested, FixedAssetsEvents.DepreciationPosted]);
+        var posted2 = JsonSerializer.Deserialize<IntegrationEnvelope>(written[1].Envelope, IntegrationEnvelope.JsonOptions)!.DataAs<DepreciationPosted>();
+        (posted2.CompanyCode, posted2.Year, posted2.Month, posted2.EntryNumber, posted2.Total, posted2.Version).ShouldBe(("HQ", 2027, 3, "JE-9", 2_000m, 1));
+        posted2.Classes.Select(c => (c.ClassCode, c.Amount)).ToArray().ShouldBe([("IT", 1_000m), ("VEH", 1_000m)]);
     }
 
     [Fact]

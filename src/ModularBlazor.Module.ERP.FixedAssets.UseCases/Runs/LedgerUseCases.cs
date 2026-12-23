@@ -43,6 +43,13 @@ public static class LedgerRequests
     public static IReadOnlyList<PostingLine> Lines(DepreciationRun run) =>
         [.. run.ClassTotals.Where(c => c.Amount != 0).SelectMany(c => new[] { new PostingLine(ExpenseRole, c.Amount, c.ClassCode), new PostingLine(AccumulatedRole, c.Amount, c.ClassCode) })];
 
+    /// <summary>Publishes the booked run's totals per class (for Reporting's dashboard). The platform saves it with the inbox row.</summary>
+    public static void PublishPosted(IIntegrationEvents events, DepreciationRun run) =>
+        events.Publish(FixedAssetsEvents.DepreciationPosted,
+            new DepreciationPosted(run.CompanyCode, run.Year, run.Month, run.Currency, run.LedgerEntry ?? "", run.LedgerAttempt, run.Total,
+                [.. run.ClassTotals.Select(c => new ClassDepreciation(c.ClassCode, c.Assets, c.Amount))]),
+            $"depreciation-posted:{IdOf(run)}");
+
     public static void Send(IIntegrationEvents events, DepreciationRun run, IReadOnlyList<PostingLine> lines, int attempt) =>
         events.Publish(FixedAssetsEvents.PostingRequested,
             new PostingRequested(new DocumentRef(SourceModule, DocumentType, IdOf(run), attempt), run.CompanyCode, DateOf(run), run.Currency, 1m, lines,
@@ -77,13 +84,22 @@ public sealed class PostRunHandler(IRepository<DepreciationRun> runs, IIntegrati
     }
 }
 
+/// <summary>One class's total in a booked run.</summary>
+public sealed record ClassDepreciation(string ClassCode, int Assets, decimal Amount);
+
+/// <summary><c>erp-fixedassets.depreciation-posted.v1</c>: a run booked in Finance, totalled per class.</summary>
+public sealed record DepreciationPosted(string CompanyCode, int Year, int Month, string Currency, string EntryNumber, int Version, decimal Total, IReadOnlyList<ClassDepreciation> Classes);
+
 /// <summary>Takes <c>erp-finance.entry-posted.v1</c>: the entry for a run or a disposal of this module is written. The platform saves with the inbox row.</summary>
-public sealed class EntryPostedHandler(IRepository<DepreciationRun> runs, IRepository<AssetDisposal> disposals) : IIntegrationEventHandler
+public sealed class EntryPostedHandler(IRepository<DepreciationRun> runs, IRepository<AssetDisposal> disposals, IIntegrationEvents events) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
         var answer = envelope.DataAs<EntryPosted>();
-        if (await LedgerAnswers.FindAsync(runs, answer.Document, answer.CompanyCode, ct) is { } run) run.LedgerBooked(answer.Document.Version, answer.EntryNumber);
+        if (await LedgerAnswers.FindAsync(runs, answer.Document, answer.CompanyCode, ct, withLines: true) is { } run)
+        {
+            if (run.LedgerBooked(answer.Document.Version, answer.EntryNumber)) LedgerRequests.PublishPosted(events, run);
+        }
         else if (await LedgerAnswers.FindDisposalAsync(disposals, answer.Document, answer.CompanyCode, ct) is { } disposal) disposal.LedgerBooked(answer.Document.Version, answer.EntryNumber);
     }
 }
@@ -102,7 +118,7 @@ public sealed class PostingRejectedHandler(IRepository<DepreciationRun> runs, IR
 internal static class LedgerAnswers
 {
     /// <summary>The run an answer is about, or null for another module's document, a run that is gone, or a malformed answer.</summary>
-    public static async Task<DepreciationRun?> FindAsync(IRepository<DepreciationRun> runs, DocumentRef? reference, string? company, CancellationToken ct)
+    public static async Task<DepreciationRun?> FindAsync(IRepository<DepreciationRun> runs, DocumentRef? reference, string? company, CancellationToken ct, bool withLines = false)
     {
         if (reference is null || reference.SourceModule != LedgerRequests.SourceModule || reference.DocumentType != LedgerRequests.DocumentType || string.IsNullOrWhiteSpace(company)) return null;
         // The id is company-year-month; a company code may itself hold hyphens, so read from the end.
@@ -110,7 +126,7 @@ internal static class LedgerAnswers
         if (parts is not { Length: >= 3 } || !int.TryParse(parts[^2], out var y) || !int.TryParse(parts[^1], out var m)) return null;
         var code = string.Join('-', parts[..^2]);
         if (!string.Equals(code, company.Trim(), StringComparison.OrdinalIgnoreCase)) return null;
-        return await runs.FirstOrDefaultAsync(new RunOfMonthSpec(code.ToUpperInvariant(), y, m, false), ct);
+        return await runs.FirstOrDefaultAsync(new RunOfMonthSpec(code.ToUpperInvariant(), y, m, withLines), ct);
     }
 
     /// <summary>The disposal an answer is about (document id company:asset), or null for anything else.</summary>

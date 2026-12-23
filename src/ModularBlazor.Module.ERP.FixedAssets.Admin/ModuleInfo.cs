@@ -13,4 +13,5 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
 [assembly: MenuLink("erp-fixedassets-assets", "Asset register", "erp-fixedassets/assets", Parent = "fixedassets", Order = 10)]
 [assembly: MenuLink("erp-fixedassets-classes", "Asset classes", "erp-fixedassets/classes", Parent = "fixedassets", Order = 20)]
 [assembly: MenuLink("erp-fixedassets-runs", "Depreciation runs", "erp-fixedassets/runs", Parent = "fixedassets", Order = 30)]
+[assembly: MenuLink("erp-fixedassets-reports", "Asset reports", "erp-fixedassets/reports", Parent = "fixedassets", Order = 50)]
 [assembly: MenuLink("erp-fixedassets-disposals", "Disposals", "erp-fixedassets/disposals", Parent = "fixedassets", Order = 40)]
