@@ -1,0 +1,147 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "FixedAssets",
+    "description": "ERP FixedAssets: reports across the other ERP modules, built from this module's own copies of their events. It owns no business data and publishes no events. This slice has the module, its company copy and an empty dashboard.",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {
+    "/api/erp-fixedassets/dashboard/{company}": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "FixedAssets_GetDashboard",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DashboardDto": {
+        "required": [
+          "companyCode",
+          "nameEn",
+          "nameAr",
+          "baseCurrency",
+          "generatedAt",
+          "tiles"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": "string"
+          },
+          "nameAr": {
+            "type": "string"
+          },
+          "baseCurrency": {
+            "type": "string"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tiles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardTileDto"
+            }
+          }
+        }
+      },
+      "DashboardTileDto": {
+        "required": [
+          "code",
+          "titleEn",
+          "titleAr",
+          "value",
+          "drillTo"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "titleEn": {
+            "type": "string"
+          },
+          "titleAr": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "drillTo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "OAuth2": {
+        "type": "oauth2",
+        "flows": {
+          "authorizationCode": {
+            "authorizationUrl": "http://localhost:5090/connect/authorize",
+            "tokenUrl": "http://localhost:5090/connect/token",
+            "scopes": {
+              "openid": "User identity",
+              "profile": "User profile",
+              "email": "User email",
+              "api": "Access to Modular WebApi",
+              "offline_access": "Refresh token"
+            }
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "OAuth2": [
+        "openid",
+        "profile",
+        "email",
+        "api"
+      ]
+    }
+  ],
+  "tags": [
+    {
+      "name": "FixedAssets"
+    }
+  ]
+}

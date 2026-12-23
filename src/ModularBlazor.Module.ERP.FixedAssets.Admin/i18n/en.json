@@ -1,0 +1,15 @@
+{
+  "FixedAssets": "FixedAssets",
+  "Dashboard": "Dashboard",
+  "Company": "Company",
+  "Currency": "Currency",
+  "Generated at": "Generated at",
+  "No assets yet": "No assets yet",
+  "The asset register and depreciation arrive in the next slices. Nothing is calculated here yet.": "The asset register and depreciation arrive in the next slices. Nothing is calculated here yet.",
+  "400: no tenant. Assets belong to a tenant: sign in to one (your organisation) to use them.": "400: no tenant. Assets belong to a tenant: sign in to one (your organisation) to use them.",
+  "401: the gateway did not accept the access token. Sign in again.": "401: the gateway did not accept the access token. Sign in again.",
+  "your account lacks the permission for this (erp-fixedassets.* in this tenant).": "your account lacks the permission for this (erp-fixedassets.* in this tenant).",
+  "not found.": "not found.",
+  "someone changed it meanwhile. Reload and try again.": "someone changed it meanwhile. Reload and try again.",
+  "The gateway is not reachable ({0}).": "The gateway is not reachable ({0})."
+}

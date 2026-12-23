@@ -1,0 +1,12 @@
+namespace ModularBlazor.Module.ERP.FixedAssets.UseCases;
+
+public sealed record CompanyInfo(string Code, string NameEn, string NameAr, string BaseCurrency, bool IsActive, int Version);
+
+public interface ICompanyLookup
+{
+    /// <summary>Null: MasterData has no such company, or the caller may not see it.</summary>
+    /// <exception cref="MasterDataUnavailableException">MasterData could not be asked.</exception>
+    Task<CompanyInfo?> FindAsync(string code, CancellationToken ct);
+}
+
+public sealed class MasterDataUnavailableException(string message, Exception? inner = null) : Exception(message, inner);

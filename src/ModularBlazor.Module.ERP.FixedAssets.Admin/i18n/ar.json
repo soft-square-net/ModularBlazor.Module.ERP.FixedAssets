@@ -1,0 +1,15 @@
+{
+  "FixedAssets": "التقارير",
+  "Dashboard": "لوحة المتابعة",
+  "Company": "الشركة",
+  "Currency": "العملة",
+  "Generated at": "وقت الإنشاء",
+  "No assets yet": "لا توجد أصول بعد",
+  "The asset register and depreciation arrive in the next slices. Nothing is calculated here yet.": "سجل الأصول والإهلاك يصلان في الشرائح القادمة. لا يُحسب أي شيء هنا بعد.",
+  "400: no tenant. Assets belong to a tenant: sign in to one (your organisation) to use them.": "400: لا توجد جهة مستأجرة. سجّل الدخول إلى جهتك لاستخدام هذه الصفحة.",
+  "401: the gateway did not accept the access token. Sign in again.": "401: لم تقبل البوابة رمز الدخول. سجّل الدخول من جديد.",
+  "your account lacks the permission for this (erp-fixedassets.* in this tenant).": "حسابك لا يملك الصلاحية لهذا (erp-fixedassets.* في هذه الجهة).",
+  "not found.": "غير موجود.",
+  "someone changed it meanwhile. Reload and try again.": "غيّره شخص آخر في هذه الأثناء. أعد التحميل وحاول من جديد.",
+  "The gateway is not reachable ({0}).": "تعذّر الوصول إلى البوابة ({0})."
+}
