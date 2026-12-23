@@ -7,6 +7,8 @@ public static class FixedAssetsPermissions
     public const string AssetsRead = "erp-fixedassets.assets.read";
     public const string AssetsWrite = "erp-fixedassets.assets.write";
 
+    public const string DisposalsRead = "erp-fixedassets.disposals.read";
+    public const string DisposalsWrite = "erp-fixedassets.disposals.write";
     public const string RunRead = "erp-fixedassets.runs.read";
     public const string RunCalculate = "erp-fixedassets.runs.calculate";
     public const string RunApprove = "erp-fixedassets.runs.approve";
@@ -21,6 +23,8 @@ public static class FixedAssetsPermissions
         new(AssetsRead, "View the asset register and the asset classes"),
         new(AssetsWrite, "Register, change and import assets"),
         new(ClassesWrite, "Add and change asset classes and their default depreciation terms"),
+        new(DisposalsRead, "View disposed assets and what they came to"),
+        new(DisposalsWrite, "Sell or scrap an asset and send its entry to Finance"),
         new(RunRead, "View the monthly depreciation runs"),
         new(RunCalculate, "Open, calculate and discard a monthly depreciation run"),
         new(RunApprove, "Approve a depreciation run (not the person who calculated it)"),

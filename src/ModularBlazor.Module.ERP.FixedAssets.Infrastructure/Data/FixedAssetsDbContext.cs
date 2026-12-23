@@ -4,6 +4,7 @@ using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
 using ModularBlazor.Module.ERP.FixedAssets.Core.AssetAggregate;
 using ModularBlazor.Module.ERP.FixedAssets.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.FixedAssets.Core.DisposalAggregate;
 using ModularBlazor.Module.ERP.FixedAssets.Core.RunAggregate;
 
 namespace ModularBlazor.Module.ERP.FixedAssets.Infrastructure.Data;
@@ -24,6 +25,7 @@ public sealed class FixedAssetsDbContext(DbContextOptions<FixedAssetsDbContext> 
     public DbSet<AssetClass> AssetClasses => Set<AssetClass>();
     public DbSet<Asset> Assets => Set<Asset>();
     public DbSet<DepreciationRun> Runs => Set<DepreciationRun>();
+    public DbSet<AssetDisposal> Disposals => Set<AssetDisposal>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

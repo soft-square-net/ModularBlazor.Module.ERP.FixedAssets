@@ -2,7 +2,7 @@
 
 Fixed assets for the ModularBlazor ERP: the asset register and monthly depreciation, booked through Finance. See `erp-architecture-plan.md`, phase 10 (slices FA0 to FA5).
 
-**Status: FA2 built (module version 0.3.0).** Asset classes, the asset register with Excel/CSV import (FA1, pushed), and the monthly depreciation run: calculated, approved by a second person, sent to Finance (FA2, not pushed). Disposal comes next (FA3).
+**Status: FA3 built (module version 0.4.0).** Asset classes, the register with import (FA1) and the monthly depreciation run (FA2), both pushed; and selling or scrapping an asset with its entry in Finance (FA3, not pushed).
 
 ## Plan
 
@@ -10,8 +10,8 @@ Fixed assets for the ModularBlazor ERP: the asset register and monthly depreciat
 | --- | --- |
 | FA0 **Done** | This repo: the module, company copy, permissions, an empty page; the eleventh module of the Suite (pushed, CI green) |
 | FA1 **Done** | Asset classes (default life, method, rate) and the register: cost, in-service date, residual value, class, location text, status; Excel import. The optional link to an Organization unit is **not built**: the location is free text, and the unit link waits until someone asks for it |
-| FA2 **Built (local)** | Depreciation: monthly amounts (straight line, declining balance), a run per month approved by a second person, sent to Finance as one entry with totals per class (document type `asset-depreciation`, roles, never accounts) |
-| FA3 | Disposal and sale: depreciation caught up to the month, gain or loss against the proceeds (document type `asset-disposal`) |
+| FA2 **Done** | Depreciation: monthly amounts (straight line, declining balance), a run per month approved by a second person, sent to Finance as one entry with totals per class (document type `asset-depreciation`, roles, never accounts) |
+| FA3 **Built (local)** | Disposal and sale: depreciation caught up to the month, gain or loss against the proceeds (document type `asset-disposal`) |
 | FA4 | Register with book value, depreciation by class and month, Excel; an event for Reporting's dashboard |
 | FA5 | Run in the Suite against a purchase bill and the ledger; replay for a module added later |
 
@@ -39,6 +39,18 @@ Permissions: `erp-fixedassets.runs.read`, `.runs.calculate` (open, calculate, di
 - **API** (`/api/erp-fixedassets/runs`): `GET {company}`, `GET/POST/DELETE {company}/{year}/{month}`, `POST .../calculate|approve|post` with `{version}`.
 - **Screen**: Depreciation runs (`/erp-fixedassets/runs`): list, start a run, totals per class (plain table), the asset lines in MudTail's data table, and the action buttons. Plain markup for the run list and forms (no MudTail list with row actions or form components yet).
 - Tests: 39 unit, 17 integration (PostgreSQL, with the platform's real outbox), 18 Admin. Migration `DepreciationRuns` for the four engines (PostgreSQL tested). Not yet run in the Suite.
+
+## FA3: selling or scrapping an asset
+
+Permissions: `erp-fixedassets.disposals.read`, `.disposals.write` (dispose, send again).
+
+- **Figures** (`Disposal.Figures`): depreciation runs to the **end of the disposal month** (an asset depreciates in the month it enters service and in the month it leaves). Runs cover the months up to the latest approved one; the rest up to the disposal month is **catch-up**, booked with the disposal. With no approved run yet only the disposal month is caught up (the same rule as a first run). Book value = cost - all depreciation to the disposal month; **gain or loss = proceeds - book value**. A scrap has no proceeds. A disposal cannot be dated in the future, before the asset's in-service date, or before the month of the latest approved run.
+- **What happens** (one transaction): the asset becomes Disposed (no more changes, no more depreciation: later runs leave it out), the disposal keeps its figures, and the request goes to Finance. One disposal per asset, kept for ever.
+- **Finance**: document type **`asset-disposal`**, dated the disposal date, id `COMPANY:ASSET`. Each role is of the side the company's posting rule gives it, a negative amount takes the other side. Lines (zero ones left out), all with the class code as cost centre label: `depreciation-expense` (debit side) + catch-up; `accumulated-depreciation` (credit side) + catch-up and - all depreciation (the whole accumulated is taken back); `asset-cost` (debit side) - cost; `disposal-proceeds` (debit side) + proceeds; `loss-on-disposal` (debit side) or `gain-on-disposal` (credit side). They balance by construction. **The accountant must add rules for `asset-cost`, `disposal-proceeds`, `gain-on-disposal` and `loss-on-disposal`** (and the two depreciation roles of FA2) for `asset-disposal` before the first disposal; a refusal shows the reason and the disposal can be sent again.
+- **API** (`/api/erp-fixedassets/disposals`): `GET {company}`, `GET {company}/{asset}`, `GET {company}/{asset}/preview?date=&proceeds=` (the figures, nothing saved), `POST {company}/{asset}` (`{version, input: {kind: sale|scrap, date, proceeds, note}}`, the version is the asset's), `POST {company}/{asset}/post` (`{version}`, sends a refused one again).
+- **Screens**: "Sell or scrap" on a row of the register opens a form that must show the figures before it can be saved; the Disposals page lists them with their Finance status. Plain markup (no MudTail form or list components yet).
+- **Not built**: undoing a disposal (a wrongly disposed asset is corrected by the accountant in Finance for now), a second person's approval of a disposal, and assets bought before the system (no opening accumulated depreciation, see owner steps).
+- Tests: 50 unit, 21 integration (PostgreSQL, real outbox), 22 Admin. Migration `AssetDisposals` for the four engines (PostgreSQL tested). Not yet run in the Suite.
 
 ## Layout
 

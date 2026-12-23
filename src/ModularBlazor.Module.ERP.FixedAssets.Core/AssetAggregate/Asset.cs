@@ -58,6 +58,14 @@ public sealed class Asset : AggregateRoot<int>, ITenantOwned
         Version++;
     }
 
+    /// <summary>The asset is sold or scrapped: it keeps its history and is no longer depreciated or changed.</summary>
+    public void Dispose()
+    {
+        if (Status == AssetStatus.Disposed) throw new DomainException("The asset is already disposed.");
+        Status = AssetStatus.Disposed;
+        Version++;
+    }
+
     private void Set(AssetDetails d)
     {
         var (en, ar) = Rules.Names(d.NameEn, d.NameAr);

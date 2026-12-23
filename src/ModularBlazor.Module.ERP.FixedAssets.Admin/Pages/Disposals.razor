@@ -1,0 +1,112 @@
+@page "/erp-fixedassets/disposals"
+@inherits FixedAssetsPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Assets that were sold or scrapped, what each came to, and where its entry in Finance stands. *@
+
+<PageHeader Title="@L["Disposals"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <label class="rp-field">@L["Company"]
+      <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+        @foreach (var c in _companies)
+        {
+          <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+        }
+      </select>
+    </label>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 rp-card" id="rp-disposals-card">
+    @* A plain table below: MudTail has no list component with row actions. *@
+    @if (_loaded && _disposals.Count == 0)
+    {
+      <p class="mud-typography mud-typography-body2 rp-muted" id="rp-no-disposals">@L["No assets have been sold or scrapped."]</p>
+    }
+    else if (_disposals.Count > 0)
+    {
+      <table class="rp-table" id="rp-disposals">
+        <thead><tr><th>@L["Number"]</th><th>@L["Date"]</th><th>@L["Kind"]</th><th class="rp-num">@L["Book value"]</th><th class="rp-num">@L["Proceeds"]</th><th class="rp-num">@L["Gain or loss"]</th><th>@L["Finance"]</th><th></th></tr></thead>
+        <tbody>
+          @foreach (var d in _disposals)
+          {
+            <tr data-number="@d.AssetNumber">
+              <td>@d.AssetNumber</td>
+              <td><bdi dir="ltr">@d.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></td>
+              <td>@(d.Kind == "scrap" ? L["Scrap"] : L["Sale"])</td>
+              <td class="rp-num"><bdi dir="ltr">@Money(d.BookValue)</bdi></td>
+              <td class="rp-num"><bdi dir="ltr">@Money(d.Proceeds)</bdi></td>
+              <td class="rp-num"><bdi dir="ltr">@Money(d.GainOrLoss)</bdi></td>
+              <td class="rp-ledger">@LedgerText(d)</td>
+              <td class="rp-row-actions-cell">
+                @if (d.LedgerStatus == "rejected")
+                {
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small rp-d-resend" @onclick="() => ResendAsync(d)" disabled="@Busy">@L["Send to Finance again"]</button>
+                }
+                @if (d.LedgerStatus == "pending")
+                {
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small rp-d-refresh" @onclick="LoadAsync" disabled="@Busy">@L["Check for Finance's answer"]</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </section>
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private List<Company> _companies = [];
+  private List<DisposalDto> _disposals = [];
+  private string _company = "";
+  private bool _loaded;
+
+  private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  private string LedgerText(DisposalDto d) => d.LedgerStatus switch
+  {
+    "posted" => L["Booked as entry {0}", d.LedgerEntry ?? "-"].Value,
+    "rejected" => L["Refused: {0}", d.LedgerReason ?? d.LedgerCode ?? "-"].Value,
+    _ => L["Waiting for Finance"].Value
+  };
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _company = _companies.FirstOrDefault()?.Code ?? "";
+    });
+    await LoadAsync();
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(async () => _disposals = [.. await Api.ListDisposalsAsync(_company)]);
+    _loaded = true;
+  }
+
+  private async Task ResendAsync(DisposalDto d) => await RunAsync(async () =>
+  {
+    await Api.PostDisposalAsync(_company, d.AssetNumber, new VersionBody { Version = d.Version });
+    await MudTail.ToastAsync(L["Sent to Finance."], "success");
+  }, then: LoadAsync);
+}

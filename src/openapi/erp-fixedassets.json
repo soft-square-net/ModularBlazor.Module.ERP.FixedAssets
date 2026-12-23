@@ -3,7 +3,7 @@
   "info": {
     "title": "FixedAssets",
     "description": "ERP fixed assets: the asset register and monthly depreciation, booked through Finance. This slice (FA0) has the module, its company copy and an empty page.",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "servers": [
     {
@@ -505,6 +505,227 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RunDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-fixedassets/disposals/{company}": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "FixedAssets_ListDisposals",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DisposalDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-fixedassets/disposals/{company}/{number}": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "FixedAssets_GetDisposal",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisposalDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "FixedAssets_DisposeAsset",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisposeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisposalDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-fixedassets/disposals/{company}/{number}/preview": {
+      "get": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "FixedAssets_PreviewDisposal",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "proceeds",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "format": "double"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiguresDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-fixedassets/disposals/{company}/{number}/post": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "FixedAssets_PostDisposal",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisposalDto"
                 }
               }
             }
@@ -1147,6 +1368,189 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "DisposalDto": {
+        "required": [
+          "companyCode",
+          "assetNumber",
+          "classCode",
+          "kind",
+          "date",
+          "currency",
+          "cost",
+          "accumulated",
+          "catchUp",
+          "bookValue",
+          "proceeds",
+          "gainOrLoss",
+          "note",
+          "version",
+          "ledgerStatus",
+          "ledgerEntry",
+          "ledgerCode",
+          "ledgerReason"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "assetNumber": {
+            "type": "string"
+          },
+          "classCode": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "cost": {
+            "type": "number",
+            "format": "double"
+          },
+          "accumulated": {
+            "type": "number",
+            "format": "double"
+          },
+          "catchUp": {
+            "type": "number",
+            "format": "double"
+          },
+          "bookValue": {
+            "type": "number",
+            "format": "double"
+          },
+          "proceeds": {
+            "type": "number",
+            "format": "double"
+          },
+          "gainOrLoss": {
+            "type": "number",
+            "format": "double"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ledgerStatus": {
+            "type": "string"
+          },
+          "ledgerEntry": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ledgerCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ledgerReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DisposalInput": {
+        "required": [
+          "kind",
+          "date",
+          "proceeds",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "proceeds": {
+            "type": "number",
+            "format": "double"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DisposeBody": {
+        "required": [
+          "version",
+          "input"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "input": {
+            "$ref": "#/components/schemas/DisposalInput"
+          }
+        }
+      },
+      "FiguresDto": {
+        "required": [
+          "cost",
+          "accumulated",
+          "catchUp",
+          "bookValue",
+          "proceeds",
+          "gainOrLoss"
+        ],
+        "type": "object",
+        "properties": {
+          "cost": {
+            "type": "number",
+            "format": "double"
+          },
+          "accumulated": {
+            "type": "number",
+            "format": "double"
+          },
+          "catchUp": {
+            "type": "number",
+            "format": "double"
+          },
+          "bookValue": {
+            "type": "number",
+            "format": "double"
+          },
+          "proceeds": {
+            "type": "number",
+            "format": "double"
+          },
+          "gainOrLoss": {
+            "type": "number",
+            "format": "double"
           }
         }
       },

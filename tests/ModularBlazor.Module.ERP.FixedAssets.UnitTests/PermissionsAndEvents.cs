@@ -7,7 +7,7 @@ public sealed class PermissionsAndEvents
     [Fact]
     public void ThePermissionsAreUnderThePrefix()
     {
-        FixedAssetsPermissions.All.Select(p => p.Name).OrderBy(n => n).ShouldBe(["erp-fixedassets.assets.read", "erp-fixedassets.assets.write", "erp-fixedassets.classes.write", "erp-fixedassets.export", "erp-fixedassets.read", "erp-fixedassets.runs.approve", "erp-fixedassets.runs.calculate", "erp-fixedassets.runs.post", "erp-fixedassets.runs.read"]);
+        FixedAssetsPermissions.All.Select(p => p.Name).OrderBy(n => n).ShouldBe(["erp-fixedassets.assets.read", "erp-fixedassets.assets.write", "erp-fixedassets.classes.write", "erp-fixedassets.disposals.read", "erp-fixedassets.disposals.write", "erp-fixedassets.export", "erp-fixedassets.read", "erp-fixedassets.runs.approve", "erp-fixedassets.runs.calculate", "erp-fixedassets.runs.post", "erp-fixedassets.runs.read"]);
     }
 
     [Fact]

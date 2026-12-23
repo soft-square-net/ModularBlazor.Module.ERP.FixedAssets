@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ModularBlazor.Module.ERP.FixedAssets.Core;
 using ModularBlazor.Module.ERP.FixedAssets.Core.AssetAggregate;
 using ModularBlazor.Module.ERP.FixedAssets.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.FixedAssets.Core.DisposalAggregate;
 using ModularBlazor.Module.ERP.FixedAssets.Core.RunAggregate;
 
 namespace ModularBlazor.Module.ERP.FixedAssets.Infrastructure.Data.Config;
@@ -86,5 +87,28 @@ public sealed class DepreciationRunConfiguration : IEntityTypeConfiguration<Depr
             line.HasIndex("RunId", nameof(DepreciationLine.AssetNumber)).IsUnique();
         });
         run.Navigation(r => r.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class AssetDisposalConfiguration : IEntityTypeConfiguration<AssetDisposal>
+{
+    public void Configure(EntityTypeBuilder<AssetDisposal> d)
+    {
+        d.ToTable("asset_disposals");
+        d.Property(x => x.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        d.Property(x => x.AssetNumber).HasMaxLength(Rules.CodeMaxLength);
+        d.Property(x => x.ClassCode).HasMaxLength(Rules.CodeMaxLength);
+        d.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+        d.Property(x => x.Currency).HasMaxLength(3);
+        foreach (var money in new[] { nameof(AssetDisposal.Cost), nameof(AssetDisposal.Accumulated), nameof(AssetDisposal.CatchUp), nameof(AssetDisposal.Proceeds) })
+            d.Property(money).HasPrecision(18, 2);
+        d.Property(x => x.Note).HasMaxLength(500);
+        d.Property(x => x.LedgerStatus).HasConversion<string>().HasMaxLength(20);
+        d.Property(x => x.LedgerEntry).HasMaxLength(50);
+        d.Property(x => x.LedgerCode).HasMaxLength(50);
+        d.Property(x => x.LedgerReason).HasMaxLength(500);
+        d.Property(x => x.Version).IsConcurrencyToken();
+        d.Ignore(x => x.BookValue).Ignore(x => x.GainOrLoss);
+        d.HasIndex(x => new { x.TenantId, x.CompanyCode, x.AssetNumber }).IsUnique();
     }
 }

@@ -61,6 +61,7 @@
                 @if (a.Status == "active")
                 {
                   <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small rp-a-edit" @onclick="() => Edit(a)" disabled="@Busy">@L["Edit"]</button>
+                  <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small rp-a-dispose" @onclick="() => OpenDispose(a)" disabled="@Busy">@L["Sell or scrap"]</button>
                 }
               </td>
             </tr>
@@ -115,6 +116,43 @@
         <div class="rp-row-actions">
           <button type="submit" id="rp-a-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
           <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (_dispose is { } dp)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-dispose-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Sell or scrap asset {0}", dp.Asset.Number]</h2>
+      <p class="mud-typography mud-typography-body2 rp-muted">@L["Depreciation is taken to the end of the month of the disposal, the entry (cost, depreciation, proceeds and the gain or loss) is sent to Finance, and the asset can no longer be changed or depreciated."]</p>
+      <form class="rp-form" id="rp-d-form" @onsubmit="DisposeAsync" @onsubmit:preventDefault>
+        <label class="rp-field">@L["Kind"]
+          <select id="rp-d-kind" class="mud-input-slot" @bind="dp.Kind" @bind:after="ClearFigures">
+            <option value="sale">@L["Sale"]</option>
+            <option value="scrap">@L["Scrap"]</option>
+          </select>
+        </label>
+        <label class="rp-field">@L["Date"]<input id="rp-d-date" type="date" class="mud-input-slot" dir="ltr" @bind="dp.Date" @bind:after="ClearFigures" /></label>
+        @if (dp.Kind == "sale")
+        {
+          <label class="rp-field">@L["Proceeds"]<input id="rp-d-proceeds" type="number" min="0" step="0.01" class="mud-input-slot" dir="ltr" @bind="dp.Proceeds" @bind:after="ClearFigures" /></label>
+        }
+        <label class="rp-field">@L["Notes"]<input id="rp-d-note" class="mud-input-slot" dir="auto" maxlength="500" @bind="dp.Note" /></label>
+        @if (dp.Figures is { } fig)
+        {
+          <dl class="rp-facts" id="rp-d-figures">
+            <div><dt>@L["Cost"]</dt><dd><bdi dir="ltr">@Money(fig.Cost)</bdi></dd></div>
+            <div><dt>@L["Accumulated depreciation"]</dt><dd><bdi dir="ltr">@Money(fig.Accumulated)</bdi></dd></div>
+            <div><dt>@L["Depreciation not yet booked"]</dt><dd><bdi dir="ltr">@Money(fig.CatchUp)</bdi></dd></div>
+            <div><dt>@L["Book value"]</dt><dd><bdi dir="ltr">@Money(fig.BookValue)</bdi></dd></div>
+            <div><dt>@(fig.GainOrLoss < 0 ? L["Loss"] : L["Gain"])</dt><dd><bdi dir="ltr" id="rp-d-gain">@Money(Math.Abs(fig.GainOrLoss))</bdi></dd></div>
+          </dl>
+        }
+        <div class="rp-row-actions">
+          <button type="button" id="rp-d-preview" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="PreviewAsync" disabled="@Busy">@L["Show the figures"]</button>
+          <button type="submit" id="rp-d-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@(Busy || dp.Figures is null)">@L["Dispose and send to Finance"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _dispose = null">@L["Cancel"]</button>
         </div>
       </form>
     </section>
@@ -176,6 +214,42 @@
     public ImportResult? Result { get; set; }
   }
 
+  private sealed class DisposeForm
+  {
+    public required AssetDto Asset { get; init; }
+    public string Kind { get; set; } = "sale";
+    public DateTime? Date { get; set; } = DateTime.Today;
+    public decimal Proceeds { get; set; }
+    public string? Note { get; set; }
+    public FiguresDto? Figures { get; set; }
+  }
+
+  private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  private DisposeForm? _dispose;
+
+  private void OpenDispose(AssetDto a) => (_form, _import, _dispose) = (null, null, new DisposeForm { Asset = a });
+
+  private void ClearFigures() { if (_dispose is { } d) d.Figures = null; }
+
+  private async Task PreviewAsync()
+  {
+    if (_dispose is not { } d || d.Date is not { } date) return;
+    await RunAsync(async () => d.Figures = await Api.PreviewDisposalAsync(_company, d.Asset.Number, DateOnly.FromDateTime(date), (double)(d.Kind == "sale" ? d.Proceeds : 0m)));
+  }
+
+  private async Task DisposeAsync()
+  {
+    if (_dispose is not { Figures: not null } d || d.Date is not { } date) return;
+    var input = new DisposalInput { Kind = d.Kind, Date = DateOnly.FromDateTime(date), Proceeds = d.Kind == "sale" ? d.Proceeds : 0m, Note = d.Note };
+    await RunAsync(async () =>
+    {
+      await Api.DisposeAssetAsync(_company, d.Asset.Number, new DisposeBody { Version = d.Asset.Version, Input = input });
+      await MudTail.ToastAsync(L["The asset was disposed of and its entry sent to Finance."], "success");
+      _dispose = null;
+    }, then: () => LoadAsync(_page.Page));
+  }
+
   private const int MaxFileBytes = 2 * 1024 * 1024;
   private const int PageSize = 20;
 
@@ -205,7 +279,7 @@
   private async Task ChooseCompanyAsync(ChangeEventArgs e)
   {
     _company = e.Value?.ToString() ?? "";
-    (_form, _import) = (null, null);
+    (_form, _import, _dispose) = (null, null, null);
     await LoadAsync(1);
   }
 
@@ -226,12 +300,12 @@
 
   private void New()
   {
-    (_import, _form) = (null, new AssetForm());
+    (_import, _dispose, _form) = (null, null, new AssetForm());
   }
 
-  private void OpenImport() => (_form, _import) = (null, new ImportForm());
+  private void OpenImport() => (_form, _dispose, _import) = (null, null, new ImportForm());
 
-  private void Edit(AssetDto a) => (_import, _form) = (null, new AssetForm
+  private void Edit(AssetDto a) => (_import, _dispose, _form) = (null, null, new AssetForm
   {
     Number = a.Number, NameEn = a.NameEn, NameAr = a.NameAr, ClassCode = a.ClassCode, Cost = a.Cost, ResidualValue = a.ResidualValue,
     InServiceDate = a.InServiceDate.ToDateTime(TimeOnly.MinValue), Method = a.Method, LifeMonths = a.LifeMonths, RatePercent = a.RatePercent,

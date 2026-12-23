@@ -7,6 +7,7 @@ using soft.square.net.WebApi.Data;
 using soft.square.net.WebApi.Data.Messaging;
 using ModularBlazor.Module.ERP.FixedAssets.Core.AssetAggregate;
 using ModularBlazor.Module.ERP.FixedAssets.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.FixedAssets.Core.DisposalAggregate;
 using ModularBlazor.Module.ERP.FixedAssets.Core.RunAggregate;
 using ModularBlazor.Module.ERP.FixedAssets.Infrastructure.Data;
 using ModularBlazor.Module.ERP.FixedAssets.UseCases;
@@ -141,7 +142,7 @@ public sealed class RunTests(PostgreSqlDatabase database) : IClassFixture<Postgr
 
         var answer = new IntegrationEnvelope(Guid.NewGuid(), FixedAssetsEvents.EntryPosted, "t", "entry", DateTimeOffset.UnixEpoch, "test", "erp-finance",
             JsonSerializer.SerializeToElement(new EntryPosted(new DocumentRef("erp-fixedassets", "asset-depreciation", "HQ-2027-03", 1), "HQ", "JE-9", new DateOnly(2027, 3, 31)), IntegrationEnvelope.JsonOptions));
-        await new EntryPostedHandler(Repo<DepreciationRun>(context)).HandleAsync(answer, Ct);
+        await new EntryPostedHandler(Repo<DepreciationRun>(context), Repo<AssetDisposal>(context)).HandleAsync(answer, Ct);
         await context.SaveChangesAsync(Ct);
         var posted = (await new GetRunHandler(Repo<DepreciationRun>(context)).Handle(new GetRunQuery("hq", 2027, 3), Ct)).Value;
         (posted.Status, posted.LedgerStatus, posted.LedgerEntry).ShouldBe(("posted", "posted", "JE-9"));
@@ -159,7 +160,7 @@ public sealed class RunTests(PostgreSqlDatabase database) : IClassFixture<Postgr
 
         var refusal = new IntegrationEnvelope(Guid.NewGuid(), FixedAssetsEvents.PostingRejected, "t", "entry", DateTimeOffset.UnixEpoch, "test", "erp-finance",
             JsonSerializer.SerializeToElement(new PostingRejected(new DocumentRef("erp-fixedassets", "asset-depreciation", "HQ-2027-03", 1), "HQ", "period-closed", "The period is closed."), IntegrationEnvelope.JsonOptions));
-        await new PostingRejectedHandler(Repo<DepreciationRun>(context)).HandleAsync(refusal, Ct);
+        await new PostingRejectedHandler(Repo<DepreciationRun>(context), Repo<AssetDisposal>(context)).HandleAsync(refusal, Ct);
         await context.SaveChangesAsync(Ct);
         var refused = (await new GetRunHandler(Repo<DepreciationRun>(context)).Handle(new GetRunQuery("hq", 2027, 3), Ct)).Value;
         var again = await new PostRunHandler(Repo<DepreciationRun>(context), EventsOf(context)).Handle(new PostRunCommand("hq", 2027, 3, refused.Version), Ct);

@@ -34,6 +34,7 @@
     <None Include="..\..\src\ModularBlazor.Module.ERP.FixedAssets.Admin\Pages\Assets.razor" Link="Assets.razor" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ModularBlazor.Module.ERP.FixedAssets.Admin\Pages\Classes.razor" Link="Classes.razor" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ModularBlazor.Module.ERP.FixedAssets.Admin\Pages\Runs.razor" Link="Runs.razor" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\ModularBlazor.Module.ERP.FixedAssets.Admin\Pages\Disposals.razor" Link="Disposals.razor" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

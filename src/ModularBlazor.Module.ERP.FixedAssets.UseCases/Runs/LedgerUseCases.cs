@@ -1,4 +1,5 @@
 using soft.square.net.WebApi.Contracts.Messaging;
+using ModularBlazor.Module.ERP.FixedAssets.Core.DisposalAggregate;
 using ModularBlazor.Module.ERP.FixedAssets.Core.RunAggregate;
 
 namespace ModularBlazor.Module.ERP.FixedAssets.UseCases.Runs;
@@ -76,23 +77,25 @@ public sealed class PostRunHandler(IRepository<DepreciationRun> runs, IIntegrati
     }
 }
 
-/// <summary>Takes <c>erp-finance.entry-posted.v1</c>: the entry for a run of this module is written. The platform saves with the inbox row.</summary>
-public sealed class EntryPostedHandler(IRepository<DepreciationRun> runs) : IIntegrationEventHandler
+/// <summary>Takes <c>erp-finance.entry-posted.v1</c>: the entry for a run or a disposal of this module is written. The platform saves with the inbox row.</summary>
+public sealed class EntryPostedHandler(IRepository<DepreciationRun> runs, IRepository<AssetDisposal> disposals) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
         var answer = envelope.DataAs<EntryPosted>();
         if (await LedgerAnswers.FindAsync(runs, answer.Document, answer.CompanyCode, ct) is { } run) run.LedgerBooked(answer.Document.Version, answer.EntryNumber);
+        else if (await LedgerAnswers.FindDisposalAsync(disposals, answer.Document, answer.CompanyCode, ct) is { } disposal) disposal.LedgerBooked(answer.Document.Version, answer.EntryNumber);
     }
 }
 
 /// <summary>Takes <c>erp-finance.posting-rejected.v1</c>: Finance refused. The run stays approved and shows why; it can be sent again.</summary>
-public sealed class PostingRejectedHandler(IRepository<DepreciationRun> runs) : IIntegrationEventHandler
+public sealed class PostingRejectedHandler(IRepository<DepreciationRun> runs, IRepository<AssetDisposal> disposals) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
         var answer = envelope.DataAs<PostingRejected>();
         if (await LedgerAnswers.FindAsync(runs, answer.Document, answer.CompanyCode, ct) is { } run) run.LedgerRefused(answer.Document.Version, answer.Code, answer.Reason);
+        else if (await LedgerAnswers.FindDisposalAsync(disposals, answer.Document, answer.CompanyCode, ct) is { } disposal) disposal.LedgerRefused(answer.Document.Version, answer.Code, answer.Reason);
     }
 }
 
@@ -108,5 +111,14 @@ internal static class LedgerAnswers
         var code = string.Join('-', parts[..^2]);
         if (!string.Equals(code, company.Trim(), StringComparison.OrdinalIgnoreCase)) return null;
         return await runs.FirstOrDefaultAsync(new RunOfMonthSpec(code.ToUpperInvariant(), y, m, false), ct);
+    }
+
+    /// <summary>The disposal an answer is about (document id company:asset), or null for anything else.</summary>
+    public static async Task<AssetDisposal?> FindDisposalAsync(IRepository<AssetDisposal> disposals, DocumentRef? reference, string? company, CancellationToken ct)
+    {
+        if (reference is null || reference.SourceModule != LedgerRequests.SourceModule || reference.DocumentType != "asset-disposal" || string.IsNullOrWhiteSpace(company)) return null;
+        var parts = reference.DocumentId?.Split(':');
+        if (parts is not [var code, var number] || !string.Equals(code, company.Trim(), StringComparison.OrdinalIgnoreCase)) return null;
+        return await disposals.FirstOrDefaultAsync(new DisposalOfAssetSpec(code.ToUpperInvariant(), number.ToUpperInvariant()), ct);
     }
 }

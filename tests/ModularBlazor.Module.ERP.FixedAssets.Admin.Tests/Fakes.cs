@@ -107,6 +107,21 @@ public sealed class FakeApi : HttpMessageHandler
               "lines": [ { "assetNumber": "A1", "classCode": "VEH", "amount": 1000, "accumulatedAfter": 13000 }, { "assetNumber": "A2", "classCode": "IT", "amount": 1000, "accumulatedAfter": 3000 } ],
               "version": 3, "ledgerStatus": "none", "ledgerEntry": null, "ledgerCode": null, "ledgerReason": null }
             """,
+        ["/api/erp-fixedassets/disposals/HQ"] = """
+            [ { "companyCode": "HQ", "assetNumber": "A1", "classCode": "VEH", "kind": "sale", "date": "2027-04-20", "currency": "EGP", "cost": 60000, "accumulated": 14000, "catchUp": 2000, "bookValue": 46000,
+              "proceeds": 50000, "gainOrLoss": 4000, "note": null, "version": 2, "ledgerStatus": "rejected", "ledgerEntry": null, "ledgerCode": "no-rule", "ledgerReason": "No rule for asset-cost." } ]
+            """,
+        ["/api/erp-fixedassets/disposals/HQ/A1/preview"] = """
+            { "cost": 60000, "accumulated": 14000, "catchUp": 2000, "bookValue": 46000, "proceeds": 50000, "gainOrLoss": 4000 }
+            """,
+        ["POST /api/erp-fixedassets/disposals/HQ/A1"] = """
+            { "companyCode": "HQ", "assetNumber": "A1", "classCode": "VEH", "kind": "sale", "date": "2027-04-20", "currency": "EGP", "cost": 60000, "accumulated": 14000, "catchUp": 2000, "bookValue": 46000,
+              "proceeds": 50000, "gainOrLoss": 4000, "note": null, "version": 1, "ledgerStatus": "pending", "ledgerEntry": null, "ledgerCode": null, "ledgerReason": null }
+            """,
+        ["POST /api/erp-fixedassets/disposals/HQ/A1/post"] = """
+            { "companyCode": "HQ", "assetNumber": "A1", "classCode": "VEH", "kind": "sale", "date": "2027-04-20", "currency": "EGP", "cost": 60000, "accumulated": 14000, "catchUp": 2000, "bookValue": 46000,
+              "proceeds": 50000, "gainOrLoss": 4000, "note": null, "version": 3, "ledgerStatus": "pending", "ledgerEntry": null, "ledgerCode": null, "ledgerReason": null }
+            """,
         ["/api/erp-fixedassets/dashboard/HQ"] = """
             { "companyCode": "HQ", "nameEn": "Nile Press", "nameAr": "دار النيل", "baseCurrency": "EGP", "generatedAt": "2027-03-15T09:00:00+00:00", "tiles": [] }
             """,
