@@ -174,6 +174,13 @@ public sealed class RunsWithLinesOfYearSpec : Specification<DepreciationRun>
     public RunsWithLinesOfYearSpec(string company, int year) => Query.Where(r => r.CompanyCode == company && r.Year == year).Include(r => r.Lines).AsNoTracking();
 }
 
+/// <summary>The runs Finance booked, oldest first, with their lines, a page at a time (for a replay).</summary>
+public sealed class PostedRunsOfCompanySpec : Specification<DepreciationRun>
+{
+    public PostedRunsOfCompanySpec(string company, int skip, int take) =>
+        Query.Where(r => r.CompanyCode == company && r.LedgerStatus == LedgerStatus.Posted).OrderBy(r => r.Year).ThenBy(r => r.Month).Include(r => r.Lines).Skip(skip).Take(take);
+}
+
 /// <summary>The company's latest run (by month), without its lines; the next run follows it.</summary>
 public sealed class LatestRunSpec : SingleResultSpecification<DepreciationRun>
 {

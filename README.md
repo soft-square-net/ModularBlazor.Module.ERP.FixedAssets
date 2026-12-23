@@ -2,7 +2,7 @@
 
 Fixed assets for the ModularBlazor ERP: the asset register and monthly depreciation, booked through Finance. See `erp-architecture-plan.md`, phase 10 (slices FA0 to FA5).
 
-**Status: FA4 built (module version 0.5.0).** Asset classes, the register with import (FA1) and the monthly depreciation run (FA2), both pushed; selling or scrapping an asset with its entry in Finance (FA3, pushed), and the reports, dashboard and Reporting event (FA4, not pushed).
+**Status: FA5 built (module version 0.6.0), the module is complete for its first release.** Asset classes, the register with import (FA1) and the monthly depreciation run (FA2), both pushed; selling or scrapping an asset with its entry in Finance (FA3, pushed), the reports, dashboard and Reporting event (FA4, pushed), and the replay and the Suite walk (FA5, not pushed).
 
 ## Plan
 
@@ -12,8 +12,8 @@ Fixed assets for the ModularBlazor ERP: the asset register and monthly depreciat
 | FA1 **Done** | Asset classes (default life, method, rate) and the register: cost, in-service date, residual value, class, location text, status; Excel import. The optional link to an Organization unit is **not built**: the location is free text, and the unit link waits until someone asks for it |
 | FA2 **Done** | Depreciation: monthly amounts (straight line, declining balance), a run per month approved by a second person, sent to Finance as one entry with totals per class (document type `asset-depreciation`, roles, never accounts) |
 | FA3 **Done** | Disposal and sale: depreciation caught up to the month, gain or loss against the proceeds (document type `asset-disposal`) |
-| FA4 **Built (local)** | Register with book value, depreciation by class and month, Excel; an event for Reporting's dashboard |
-| FA5 | Run in the Suite against a purchase bill and the ledger; replay for a module added later |
+| FA4 **Done** | Register with book value, depreciation by class and month, Excel; an event for Reporting's dashboard |
+| FA5 **Built (local)** | Run in the Suite against a purchase bill and the ledger; replay for a module added later |
 
 Assumed until answered: the purchase of an asset is booked by Finance's bill as today and the register only records it; the accountant sets the posting rules and the depreciation rates by class; depreciation starts in the month the asset is put in service. Owner steps: the rates, month of purchase or month after, opening book value for assets bought before the system.
 
@@ -63,6 +63,13 @@ Permissions used: `assets.read` (register), `runs.read` (depreciation), `export`
 - **Screens**: "Asset reports" (menu) shows the register and the year's depreciation with a download button each. Plain markup tables (MudTail has no table with totals rows yet), the same download link as Payroll.
 - Excel files have numbers as numbers and no formulas; a small writer inside the module, no library.
 - Tests: 54 unit, 22 integration, 25 Admin.
+
+## FA5: replay and the Suite walk
+
+- **Replay** `POST /api/erp-fixedassets/replay/{company}` (permission `erp-fixedassets.replay`, not allowed while impersonating): sends `erp-fixedassets.depreciation-posted.v1` again for every run Finance booked, built from the stored run by the same code as the booking, with the run's send number as version. A module that already holds that version ignores it, so it is safe to run twice. A run not booked (calculated, approved, refused) sent no such event and sends none. `posting-requested.v1` is not replayed (Finance would answer an `already-posted` refusal that this module would read as an answer about the run). Disposals send no event for Reporting, so none is replayed. No module reads `depreciation-posted` yet: Reporting's dashboard does not show fixed assets.
+- **Walked in the Suite** (2026-12-23, tenant `acme`, company HQ): see the Suite README. Class VEH (straight line, 60 months) and IT (24 months); van A-001 60,000 in service 2026-10-01, laptop A-002 24,000 from 2026-11-01. Runs for October (1,000: only the van, its first month), November (2,000) and December (2,000) calculated by the admin, **the admin's own approval refused** (409), approved by the second user, sent and booked (JV-2026-000017/18/19), each entry 5104 debit / 1202 credit per class. The van sold on 2026-12-20 for 50,000: preview and entry agree (accumulated 3,000, book value 57,000, loss 7,000; entry 1202 debit 3,000, 1201 credit 60,000, 1102 debit 50,000, 5199 debit 7,000, JV-2026-000020). The register at December holds the laptop only (22,000); at November both (58,000 and 23,000); depreciation 2026 totals 5,000 (October 0/1,000, November and December 1,000/1,000); dashboard five tiles agree; Excel export works for both users; Arabic page renders.
+- **Posting rules the accountant adds** (account numbers are the starter chart's): `asset-depreciation`: `depreciation-expense` debit 5104, `accumulated-depreciation` credit 1202. `asset-disposal`: the same two, `asset-cost` debit 1201, `disposal-proceeds` debit 1102, `loss-on-disposal` debit 5199, `gain-on-disposal` credit 4102.
+- Tests: 54 unit, 23 integration, 25 Admin.
 
 ## Layout
 

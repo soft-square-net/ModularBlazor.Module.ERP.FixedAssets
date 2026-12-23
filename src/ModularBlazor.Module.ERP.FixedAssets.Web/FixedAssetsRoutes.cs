@@ -12,6 +12,7 @@ public sealed class FixedAssetsRoutes : ICarterModule
         ClassEndpoints.Map(app.MapGroup("/classes").WithTags("FixedAssets").AddEndpointFilter<FixedAssetsProblemsFilter>());
         RunEndpoints.Map(app.MapGroup("/runs").WithTags("FixedAssets").AddEndpointFilter<FixedAssetsProblemsFilter>());
         DisposalEndpoints.Map(app.MapGroup("/disposals").WithTags("FixedAssets").AddEndpointFilter<FixedAssetsProblemsFilter>());
+        ReplayEndpoints.Map(app.MapGroup("/replay").WithTags("FixedAssets").AddEndpointFilter<FixedAssetsProblemsFilter>());
         ReportEndpoints.Map(app.MapGroup("/reports").WithTags("FixedAssets").AddEndpointFilter<FixedAssetsProblemsFilter>());
         AssetEndpoints.Map(app.MapGroup("/assets").WithTags("FixedAssets").AddEndpointFilter<FixedAssetsProblemsFilter>());
     }

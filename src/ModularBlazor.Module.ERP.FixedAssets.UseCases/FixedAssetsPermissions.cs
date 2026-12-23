@@ -14,8 +14,8 @@ public static class FixedAssetsPermissions
     public const string RunApprove = "erp-fixedassets.runs.approve";
     public const string RunPost = "erp-fixedassets.runs.post";
 
-    /// <summary>Declared from FA0 so grants can be given early; nothing uses it until FA4.</summary>
     public const string Export = "erp-fixedassets.export";
+    public const string Replay = "erp-fixedassets.replay";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -29,6 +29,7 @@ public static class FixedAssetsPermissions
         new(RunCalculate, "Open, calculate and discard a monthly depreciation run"),
         new(RunApprove, "Approve a depreciation run (not the person who calculated it)"),
         new(RunPost, "Send an approved depreciation run to Finance"),
-        new(Export, "Download the register and reports as Excel files (nothing offers it before FA4)")
+        new(Export, "Download the register and reports as Excel files"),
+        new(Replay, "Send the booked depreciation runs' totals again to the modules that listen to them (for a module added later)") { BlockedWhileActing = true }
     ];
 }

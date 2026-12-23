@@ -21,14 +21,14 @@ public sealed class RunTests(PostgreSqlDatabase database) : IClassFixture<Postgr
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private sealed class Clock : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => new(2027, 4, 10, 9, 0, 0, TimeSpan.Zero);
-    }
-
     private sealed class NoCompanies : ICompanyLookup
     {
         public Task<CompanyInfo?> FindAsync(string code, CancellationToken ct) => Task.FromResult<CompanyInfo?>(null);
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2027, 4, 10, 9, 0, 0, TimeSpan.Zero);
     }
 
     private sealed class Access(string? user) : IAccessScopes
@@ -194,5 +194,35 @@ public sealed class RunTests(PostgreSqlDatabase database) : IClassFixture<Postgr
         await CalculatedAsync(other, 2027, 3);
         (await new DeleteRunHandler(Repo<DepreciationRun>(other)).Handle(new DeleteRunCommand("hq", 2027, 3), Ct)).IsSuccess.ShouldBeTrue();
         (await database.For("run7").Runs.CountAsync(Ct)).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task ReplaySendsTheBookedRunsAgainAndNothingForARunFinanceHasNotBooked()
+    {
+        await using var context = await WithAssetsAsync(database, "run8");
+        var before = await context.Set<OutboxMessage>().Select(m => m.Id).ToListAsync(Ct);   // other tests share the database
+        async Task<RunDto> ApprovedAsync(int month)
+        {
+            var run = await CalculatedAsync(context, 2027, month, "ann");
+            return (await new ApproveRunHandler(Repo<DepreciationRun>(context), Repo<Asset>(context), new Access("bob"), new Clock()).Handle(new ApproveRunCommand("hq", 2027, month, run.Version), Ct)).Value;
+        }
+        var march = await ApprovedAsync(3);
+        await new PostRunHandler(Repo<DepreciationRun>(context), EventsOf(context)).Handle(new PostRunCommand("hq", 2027, 3, march.Version), Ct);
+        var booked = new IntegrationEnvelope(Guid.NewGuid(), FixedAssetsEvents.EntryPosted, "t", "entry", DateTimeOffset.UnixEpoch, "test", "erp-finance",
+            JsonSerializer.SerializeToElement(new EntryPosted(new DocumentRef("erp-fixedassets", "asset-depreciation", "HQ-2027-03", 1), "HQ", "JE-9", new DateOnly(2027, 3, 31)), IntegrationEnvelope.JsonOptions));
+        await new EntryPostedHandler(Repo<DepreciationRun>(context), Repo<AssetDisposal>(context), EventsOf(context)).HandleAsync(booked, Ct);
+        await context.SaveChangesAsync(Ct);
+        await ApprovedAsync(4);   // approved, never sent: no event of it exists to replay
+        context.ChangeTracker.Clear();
+        var already = await context.Set<OutboxMessage>().Where(m => !before.Contains(m.Id)).CountAsync(Ct);
+
+        var replay = (await new ReplayHandler(Repo<DepreciationRun>(context), new CompanyDirectory(Repo<CompanyCopy>(context), new NoCompanies()), EventsOf(context)).Handle(new ReplayCommand("hq"), Ct)).Value;
+        context.ChangeTracker.Clear();
+
+        replay.Sent.Select(c => (c.Event, c.Count)).ToArray().ShouldBe([(FixedAssetsEvents.DepreciationPosted, 1)]);
+        var rows = await context.Set<OutboxMessage>().Where(m => !before.Contains(m.Id)).OrderBy(m => m.Id).ToListAsync(Ct);
+        rows.Count.ShouldBe(already + 1);
+        var again = JsonSerializer.Deserialize<IntegrationEnvelope>(rows[^1].Envelope, IntegrationEnvelope.JsonOptions)!.DataAs<DepreciationPosted>();
+        (rows[^1].Type, again.Month, again.EntryNumber, again.Total, again.Version).ShouldBe((FixedAssetsEvents.DepreciationPosted, 3, "JE-9", 2_000m, 1));
     }
 }

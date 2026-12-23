@@ -3,7 +3,7 @@
   "info": {
     "title": "FixedAssets",
     "description": "ERP fixed assets: the asset register and monthly depreciation, booked through Finance. This slice (FA0) has the module, its company copy and an empty page.",
-    "version": "0.4.0"
+    "version": "0.5.0"
   },
   "servers": [
     {
@@ -726,6 +726,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DisposalDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-fixedassets/replay/{company}": {
+      "post": {
+        "tags": [
+          "FixedAssets"
+        ],
+        "operationId": "FixedAssets_Replay",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReplayDto"
                 }
               }
             }
@@ -2065,6 +2095,40 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ReplayCount": {
+        "required": [
+          "event",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ReplayDto": {
+        "required": [
+          "company",
+          "sent"
+        ],
+        "type": "object",
+        "properties": {
+          "company": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplayCount"
+            }
           }
         }
       },
